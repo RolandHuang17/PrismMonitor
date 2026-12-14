@@ -1,0 +1,50 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{3DF1EEEC-97D3-41CC-B27C-72CC57E6CD50}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PrismMonitor.Core", "src\PrismMonitor.Core\PrismMonitor.Core.csproj", "{988936B1-AEC9-40A8-B7C9-B6EDBA8E509D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PrismMonitor.Telemetry", "src\PrismMonitor.Telemetry\PrismMonitor.Telemetry.csproj", "{95D018A4-1781-404C-B3CD-C4DCC1045251}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PrismMonitor.App", "src\PrismMonitor.App\PrismMonitor.App.csproj", "{3A80A97D-A549-4875-B77F-ADAFA0A9B3F5}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{9BAFF386-8597-4ADE-8159-301F7F740622}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PrismMonitor.Tests", "tests\PrismMonitor.Tests\PrismMonitor.Tests.csproj", "{4441EDFE-E0DE-43FD-9D75-FD927A727B02}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{988936B1-AEC9-40A8-B7C9-B6EDBA8E509D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{988936B1-AEC9-40A8-B7C9-B6EDBA8E509D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{988936B1-AEC9-40A8-B7C9-B6EDBA8E509D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{988936B1-AEC9-40A8-B7C9-B6EDBA8E509D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{95D018A4-1781-404C-B3CD-C4DCC1045251}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{95D018A4-1781-404C-B3CD-C4DCC1045251}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{95D018A4-1781-404C-B3CD-C4DCC1045251}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{95D018A4-1781-404C-B3CD-C4DCC1045251}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3A80A97D-A549-4875-B77F-ADAFA0A9B3F5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3A80A97D-A549-4875-B77F-ADAFA0A9B3F5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3A80A97D-A549-4875-B77F-ADAFA0A9B3F5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3A80A97D-A549-4875-B77F-ADAFA0A9B3F5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4441EDFE-E0DE-43FD-9D75-FD927A727B02}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4441EDFE-E0DE-43FD-9D75-FD927A727B02}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4441EDFE-E0DE-43FD-9D75-FD927A727B02}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4441EDFE-E0DE-43FD-9D75-FD927A727B02}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{988936B1-AEC9-40A8-B7C9-B6EDBA8E509D} = {3DF1EEEC-97D3-41CC-B27C-72CC57E6CD50}
+		{95D018A4-1781-404C-B3CD-C4DCC1045251} = {3DF1EEEC-97D3-41CC-B27C-72CC57E6CD50}
+		{3A80A97D-A549-4875-B77F-ADAFA0A9B3F5} = {3DF1EEEC-97D3-41CC-B27C-72CC57E6CD50}
+		{4441EDFE-E0DE-43FD-9D75-FD927A727B02} = {9BAFF386-8597-4ADE-8159-301F7F740622}
+	EndGlobalSection
+EndGlobal

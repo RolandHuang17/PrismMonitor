@@ -1,0 +1,66 @@
+<Window x:Class="PrismMonitor.App.Views.TaskbarWidgetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PrismMonitor Taskbar"
+        Height="44"
+        SizeToContent="Width"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        Cursor="Hand"
+        MouseLeftButtonUp="Root_MouseLeftButtonUp">
+
+    <Border x:Name="RootBorder"
+            Padding="8,3"
+            CornerRadius="6"
+            Background="#01000000">
+        <Grid VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Col 1: Direct vs Proxy -->
+            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="直 " FontSize="10.5" Foreground="{DynamicResource DirectBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TbDirectText" Text="↓0B ↑0B" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                    <TextBlock Text="梯 " FontSize="10.5" Foreground="{DynamicResource ProxyBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TbProxyText" Text="↓0B ↑0B" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Col 2: CPU & GPU -->
+            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="CPU " FontSize="10.5" Foreground="{DynamicResource CpuBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TbCpuText" Text="0% --°C" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                    <TextBlock Text="GPU " FontSize="10.5" Foreground="{DynamicResource GpuBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TbGpuText" Text="0% --°C" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Col 3: RAM & SSD/FPS -->
+            <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="RAM " FontSize="10.5" Foreground="{DynamicResource RamBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TbRamText" Text="0%" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                    <TextBlock x:Name="TbExtraLabel" Text="SSD " FontSize="10.5" Foreground="{DynamicResource FpsBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TbExtraText" Text="--°C" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

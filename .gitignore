@@ -1,0 +1,25 @@
+# Build outputs & publish artifacts
+bin/
+obj/
+publish/
+out/
+artifacts/
+TestResults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# IDE & OS
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+
+# Logs & packages
+*.log
+*.nupkg
+*.snupkg
+*.pdb
