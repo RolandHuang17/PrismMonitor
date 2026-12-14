@@ -667,6 +667,64 @@
                             </ComboBox>
 
                             <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,2,0,10" />
+                            <TextBlock Text="智能告警阈值（带冷却与回差防抖）" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                            <CheckBox x:Name="ChkEnableAlerts" Content="启用系统托盘超限告警通知" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="CPU 告警温度" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
+                                    <ComboBox x:Name="CmbCpuTempAlert" SelectionChanged="AlertThreshold_SelectionChanged">
+                                        <ComboBoxItem Content="80°C" Tag="80" />
+                                        <ComboBoxItem Content="85°C" Tag="85" />
+                                        <ComboBoxItem Content="88°C (默认)" Tag="88" />
+                                        <ComboBoxItem Content="92°C" Tag="92" />
+                                        <ComboBoxItem Content="95°C" Tag="95" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="GPU 告警温度" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
+                                    <ComboBox x:Name="CmbGpuTempAlert" SelectionChanged="AlertThreshold_SelectionChanged">
+                                        <ComboBoxItem Content="78°C" Tag="78" />
+                                        <ComboBoxItem Content="82°C" Tag="82" />
+                                        <ComboBoxItem Content="85°C (默认)" Tag="85" />
+                                        <ComboBoxItem Content="88°C" Tag="88" />
+                                        <ComboBoxItem Content="92°C" Tag="92" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="内存告警占比" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
+                                    <ComboBox x:Name="CmbRamAlert" SelectionChanged="AlertThreshold_SelectionChanged">
+                                        <ComboBoxItem Content="80%" Tag="80" />
+                                        <ComboBoxItem Content="85%" Tag="85" />
+                                        <ComboBoxItem Content="90% (默认)" Tag="90" />
+                                        <ComboBoxItem Content="95%" Tag="95" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="每日梯子配额提醒" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
+                                    <ComboBox x:Name="CmbProxyQuota" SelectionChanged="AlertThreshold_SelectionChanged">
+                                        <ComboBoxItem Content="关闭" Tag="0" />
+                                        <ComboBoxItem Content="1 GB" Tag="1024" />
+                                        <ComboBoxItem Content="2 GB" Tag="2048" />
+                                        <ComboBoxItem Content="5 GB" Tag="5120" />
+                                        <ComboBoxItem Content="10 GB" Tag="10240" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="TxtAlertHistory" Text="最近告警：暂无告警记录" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Margin="0,2,0,10" />
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,2,0,10" />
                             <TextBlock Text="底层权限与驱动" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
 
                             <Button x:Name="BtnAutoStart" Style="{StaticResource FluentButtonStyle}" Click="BtnAutoStart_Click" Margin="0,0,0,7" Content="配置高权限无弹窗开机自启" />

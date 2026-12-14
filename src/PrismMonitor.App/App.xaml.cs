@@ -14,6 +14,7 @@ using Microsoft.Win32;
 using PrismMonitor.App.Services;
 using PrismMonitor.App.Views;
 using PrismMonitor.Core.Models;
+using PrismMonitor.Core.Services;
 using PrismMonitor.Core.Utils;
 using PrismMonitor.Telemetry;
 using Application = System.Windows.Application;
@@ -32,6 +33,7 @@ public partial class App : Application
     private SettingsStore _settingsStore = null!;
     private AppSettings _settings = null!;
     private TelemetryHub _hub = null!;
+    private readonly AlertMonitorService _alertMonitor = new();
 
     private FloatingPillWindow? _pillWindow;
     private TaskbarWidgetWindow? _taskbarWindow;
@@ -106,6 +108,7 @@ public partial class App : Application
         _dashboardWindow = new DashboardFlyoutWindow(
             _settings,
             _hub.Ledger,
+            _alertMonitor,
             () => _hub.GetAvailableNetworkAdapters(),
             id => _hub.CloseProxyConnectionAsync(id),
             ids => _hub.CloseProxyConnectionsAsync(ids),
@@ -374,6 +377,7 @@ public partial class App : Application
 
     private void OnSnapshotUpdated(TelemetrySnapshot snap)
     {
+        var alerts = _alertMonitor.Evaluate(snap, _settings, DateTime.UtcNow);
         Dispatcher.BeginInvoke(() =>
         {
             if (_pillWindow?.IsVisible == true)
@@ -384,6 +388,13 @@ public partial class App : Application
                 _gameHudWindow.UpdateSnapshot(snap);
             if (_dashboardWindow?.IsVisible == true)
                 _dashboardWindow.UpdateSnapshot(snap);
+
+            if (_trayIcon != null && alerts.Count > 0)
+            {
+                var first = alerts[0];
+                var icon = first.Severity == AlertSeverity.Critical ? ToolTipIcon.Warning : ToolTipIcon.Info;
+                _trayIcon.ShowBalloonTip(3500, $"PrismMonitor · {first.Title}", first.Message, icon);
+            }
         });
     }
 

@@ -128,15 +128,19 @@ public partial class TaskbarWidgetWindow : Window
         TbProxyUpText.Text = Formatters.FormatSpeedCompact(snap.Network.ProxyUpBps);
 
         TbCpuLoadText.Text = $"{snap.Hardware.CpuUsagePercent:0}%";
+        TbCpuLoadText.Foreground = GetTaskbarLoadBrush(snap.Hardware.CpuUsagePercent, 70, 90);
         TbCpuTempText.Text = snap.Hardware.CpuTempC.HasValue ? $"{snap.Hardware.CpuTempC.Value:0}°C" : "--°C";
         TbCpuTempText.Foreground = GetTaskbarTempBrush(snap.Hardware.CpuTempC);
 
         var dGpu = snap.Hardware.Gpus.FirstOrDefault(g => g.IsDedicated) ?? snap.Hardware.Gpus.FirstOrDefault();
-        TbGpuLoadText.Text = dGpu != null ? $"{dGpu.UsagePercent:0}%" : "--%";
+        double gpuPct = dGpu?.UsagePercent ?? 0;
+        TbGpuLoadText.Text = dGpu != null ? $"{gpuPct:0}%" : "--%";
+        TbGpuLoadText.Foreground = GetTaskbarLoadBrush(gpuPct, 80, 95);
         TbGpuTempText.Text = dGpu?.TempC.HasValue == true ? $"{dGpu.TempC.Value:0}°C" : "--°C";
         TbGpuTempText.Foreground = GetTaskbarTempBrush(dGpu?.TempC);
 
         TbRamText.Text = $"{snap.Hardware.RamUsagePercent:0}%";
+        TbRamText.Foreground = GetTaskbarLoadBrush(snap.Hardware.RamUsagePercent, 75, 90);
 
         var maxDiskTemp = snap.Hardware.Disks.Where(d => d.TempC.HasValue).Select(d => d.TempC!.Value).DefaultIfEmpty(0).Max();
         if (snap.Fps.IsActive && snap.Fps.CurrentFps > 0)
@@ -169,6 +173,13 @@ public partial class TaskbarWidgetWindow : Window
     {
         if (tempC.HasValue && tempC.Value >= 75.0)
             return MetricColors.GetTempBrush(tempC, "TextPrimaryBrush");
+        return _defaultTextBrush;
+    }
+
+    private MediaBrush GetTaskbarLoadBrush(double percent, double warnThreshold, double critThreshold)
+    {
+        if (percent >= warnThreshold)
+            return MetricColors.GetLoadBrush(percent, warnThreshold, critThreshold, "TextPrimaryBrush");
         return _defaultTextBrush;
     }
 

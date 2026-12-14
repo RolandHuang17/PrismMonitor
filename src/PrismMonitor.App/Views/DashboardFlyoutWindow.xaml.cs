@@ -17,6 +17,7 @@ public partial class DashboardFlyoutWindow : Window
 {
     private readonly AppSettings _settings;
     private readonly TrafficLedgerStore _ledger;
+    private readonly AlertMonitorService _alertMonitor;
     private readonly Func<IReadOnlyList<string>> _getAdapters;
     private readonly Func<string, Task<bool>> _closeConnection;
     private readonly Func<IEnumerable<string>, Task<int>> _closeConnections;
@@ -42,6 +43,7 @@ public partial class DashboardFlyoutWindow : Window
     public DashboardFlyoutWindow(
         AppSettings settings,
         TrafficLedgerStore ledger,
+        AlertMonitorService alertMonitor,
         Func<IReadOnlyList<string>> getAdapters,
         Func<string, Task<bool>> closeConnection,
         Func<IEnumerable<string>, Task<int>> closeConnections,
@@ -57,6 +59,7 @@ public partial class DashboardFlyoutWindow : Window
         InitializeComponent();
         _settings = settings;
         _ledger = ledger;
+        _alertMonitor = alertMonitor;
         _getAdapters = getAdapters;
         _closeConnection = closeConnection;
         _closeConnections = closeConnections;
@@ -113,6 +116,12 @@ public partial class DashboardFlyoutWindow : Window
             ChkLockPill.IsChecked = _settings.PillLocked;
             ChkClickThrough.IsChecked = _settings.PillClickThrough;
             ChkLatencyProbe.IsChecked = _settings.EnableLatencyProbe;
+            ChkEnableAlerts.IsChecked = _settings.EnableAlerts;
+
+            SelectComboByIntTag(CmbCpuTempAlert, (int)Math.Round(_settings.CpuTempAlertC), 2);
+            SelectComboByIntTag(CmbGpuTempAlert, (int)Math.Round(_settings.GpuTempAlertC), 2);
+            SelectComboByIntTag(CmbRamAlert, (int)Math.Round(_settings.RamAlertPercent), 2);
+            SelectComboByIntTag(CmbProxyQuota, _settings.DailyProxyQuotaMB, 0);
 
             int pillPct = (int)Math.Round(_settings.PillOpacity * 100);
             SldPillOpacity.Value = pillPct;
@@ -481,6 +490,11 @@ public partial class DashboardFlyoutWindow : Window
         HwStatusText.Text = snap.Hardware.SensorStatusMessage;
         HwDiskRwHeader.Text = $"磁盘 读 {Formatters.FormatSpeed(snap.Hardware.TotalDiskReadBps)} / 写 {Formatters.FormatSpeed(snap.Hardware.TotalDiskWriteBps)}";
         PreserveScrollAndUpdate(SensorsGrid, () => SensorsGrid.ItemsSource = snap.Hardware.AllSensors);
+
+        var alerts = _alertMonitor.RecentAlerts;
+        TxtAlertHistory.Text = alerts.Count > 0
+            ? "最近告警：" + string.Join("\n", alerts.Take(4).Select(a => $"[{a.Timestamp:HH:mm:ss}] {a.Message}"))
+            : "最近告警：暂无告警记录";
     }
 
     private static void PreserveScrollAndUpdate(System.Windows.Controls.DataGrid grid, Action updateItems)
@@ -749,6 +763,7 @@ public partial class DashboardFlyoutWindow : Window
         _settings.PillLocked = ChkLockPill.IsChecked == true;
         _settings.PillClickThrough = ChkClickThrough.IsChecked == true;
         _settings.EnableLatencyProbe = ChkLatencyProbe.IsChecked == true;
+        _settings.EnableAlerts = ChkEnableAlerts.IsChecked == true;
 
         _settings.TbShowNetwork = ChkTbNet.IsChecked == true;
         _settings.TbShowCpu = ChkTbCpu.IsChecked == true;
@@ -885,6 +900,34 @@ public partial class DashboardFlyoutWindow : Window
         }
     }
 
+    private static void SelectComboByIntTag(System.Windows.Controls.ComboBox combo, int value, int fallbackIdx)
+    {
+        for (int i = 0; i < combo.Items.Count; i++)
+        {
+            if (combo.Items[i] is ComboBoxItem item && int.TryParse(item.Tag?.ToString(), out int tag) && tag == value)
+            {
+                combo.SelectedIndex = i;
+                return;
+            }
+        }
+        combo.SelectedIndex = fallbackIdx;
+    }
+
+    private void AlertThreshold_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_initialized || _loadingSettingsUi) return;
+        if (CmbCpuTempAlert.SelectedItem is ComboBoxItem cpuItem && int.TryParse(cpuItem.Tag?.ToString(), out int cpuC))
+            _settings.CpuTempAlertC = cpuC;
+        if (CmbGpuTempAlert.SelectedItem is ComboBoxItem gpuItem && int.TryParse(gpuItem.Tag?.ToString(), out int gpuC))
+            _settings.GpuTempAlertC = gpuC;
+        if (CmbRamAlert.SelectedItem is ComboBoxItem ramItem && int.TryParse(ramItem.Tag?.ToString(), out int ramPct))
+            _settings.RamAlertPercent = ramPct;
+        if (CmbProxyQuota.SelectedItem is ComboBoxItem quotaItem && int.TryParse(quotaItem.Tag?.ToString(), out int quotaMb))
+            _settings.DailyProxyQuotaMB = quotaMb;
+
+        _saveSettings();
+    }
+
     private void CmbRefreshRate_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_initialized || _loadingSettingsUi) return;
@@ -966,6 +1009,45 @@ public partial class DashboardFlyoutWindow : Window
         if (e.Key == Key.Escape)
         {
             Hide();
+            return;
+        }
+
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            switch (e.Key)
+            {
+                case Key.D1:
+                case Key.NumPad1:
+                    TabOverview.IsChecked = true;
+                    e.Handled = true;
+                    break;
+                case Key.D2:
+                case Key.NumPad2:
+                    TabNetwork.IsChecked = true;
+                    e.Handled = true;
+                    break;
+                case Key.D3:
+                case Key.NumPad3:
+                    TabCompute.IsChecked = true;
+                    e.Handled = true;
+                    break;
+                case Key.D4:
+                case Key.NumPad4:
+                    TabHardware.IsChecked = true;
+                    e.Handled = true;
+                    break;
+                case Key.F:
+                    if (PanelNetwork.Visibility == Visibility.Visible)
+                        NetSearchBox.Focus();
+                    else if (PanelCompute.Visibility == Visibility.Visible)
+                        ComputeSearchBox.Focus();
+                    e.Handled = true;
+                    break;
+                case Key.P:
+                    PinButton_Click(this, new RoutedEventArgs());
+                    e.Handled = true;
+                    break;
+            }
         }
     }
 }

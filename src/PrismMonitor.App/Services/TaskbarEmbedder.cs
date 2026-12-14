@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using PrismMonitor.Core.Models;
 
 namespace PrismMonitor.App.Services;
@@ -75,6 +76,16 @@ public sealed class TaskbarEmbedder : IDisposable
             Interval = TimeSpan.FromMilliseconds(300)
         };
         _syncTimer.Tick += (_, _) => Reposition();
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        _widgetWindow.Dispatcher.BeginInvoke(() =>
+        {
+            InvalidateCache();
+            if (_enabled) Reposition();
+        });
     }
 
     public void Attach(TaskbarAlignmentMode alignment, int offsetXDip = 0)
@@ -248,6 +259,7 @@ public sealed class TaskbarEmbedder : IDisposable
 
     public void Dispose()
     {
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _syncTimer.Stop();
         _hwndSource?.RemoveHook(WndProc);
         _hwndSource = null;

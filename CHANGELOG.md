@@ -1,5 +1,12 @@
 # Changelog
 
+## [v1.6.0] - 2026-12-15
+### Added
+- **Smart Threshold Alert Engine (`AlertMonitorService`)**: Evaluates CPU temp, GPU temp, RAM %, and optional daily Proxy traffic quota with 5-minute per-rule cooldown and hysteresis (`>= 3` units below threshold to re-arm), emitting non-intrusive tray balloon tips and maintaining a 25-item alert history in Settings.
+- **Taskbar Multi-Monitor Resilience & Load Coloring**: Subscribed `TaskbarEmbedder` to `SystemEvents.DisplaySettingsChanged` for automatic monitor/DPI repositioning, and applied 3-level warning/critical colors to taskbar CPU/GPU/RAM percentages.
+- **Dashboard Keyboard Shortcuts**: Added `Ctrl+1..4` (switch tabs), `Ctrl+F` (focus search box), `Ctrl+P` (toggle pin/auto-hide), alongside `Esc` (hide).
+- **Benchmark & Architecture Docs**: Added [GITHUB_BENCHMARK.md](docs/GITHUB_BENCHMARK.md) and upgraded `README.md` with architecture diagram and comparison matrix.
+
 ## [v1.5.0] - 2026-12-15
 ### Added
 - **Multi-Theme Engine & Live System Follow**: Added `NordFrost` and `CyberMidnight` themes alongside `DarkGlass` and `LightGlass`, plus real-time `System` theme tracking via `AppsUseLightTheme` and `UserPreferenceChanged`.
