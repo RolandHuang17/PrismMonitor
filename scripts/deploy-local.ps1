@@ -61,6 +61,10 @@ if (!(Test-Path $ExePath)) {
     throw "Published binary missing: $ExePath"
 }
 
+Write-Host '[4.5/5] Stripping extra symbols and cleaning redundant bin/ folders...'
+Get-ChildItem $PublishDir -Recurse -Include *.pdb,*.xml,createdump.exe -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+Get-ChildItem (Join-Path $RepoRoot 'src'), (Join-Path $RepoRoot 'tests') -Recurse -Directory -Filter 'bin' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
 Write-Host '[5/5] Refreshing shortcut and launching new version...'
 $sh = New-Object -ComObject WScript.Shell
 $lnk = $sh.CreateShortcut($ShortcutPath)
