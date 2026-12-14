@@ -22,6 +22,10 @@ public sealed class NetworkSummary
     public bool IsTunModeActive { get; init; }
     public bool EtwNetworkAvailable { get; init; }
     public string ActiveAdapterName { get; init; } = string.Empty;
+
+    public int? DirectPingMs { get; init; }
+    public int? ProxyPingMs { get; init; }
+    public string ProxyPingNode { get; init; } = string.Empty;
 }
 
 public sealed class GpuSummary

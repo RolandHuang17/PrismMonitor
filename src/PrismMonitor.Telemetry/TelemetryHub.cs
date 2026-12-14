@@ -12,6 +12,7 @@ namespace PrismMonitor.Telemetry;
 public sealed class TelemetryHub : IDisposable
 {
     private readonly MihomoPipeClient _mihomo = new();
+    private readonly LatencyProbeCollector _latencyProbe;
     private readonly EtwNetworkCollector _etwNet;
     private readonly NicThroughputCollector _nicCollector = new();
     private readonly TrafficFusionEngine _fusionEngine = new();
@@ -32,6 +33,7 @@ public sealed class TelemetryHub : IDisposable
 
     public TelemetryHub(string etwSessionSuffix = "", string? customLedgerPath = null)
     {
+        _latencyProbe = new LatencyProbeCollector(_mihomo);
         _etwNet = new EtwNetworkCollector(etwSessionSuffix);
         _fpsCollector = new EtwFpsCollector(etwSessionSuffix);
         Ledger = new TrafficLedgerStore(customLedgerPath);
@@ -57,11 +59,24 @@ public sealed class TelemetryHub : IDisposable
     {
         _intervalMs = Math.Clamp(settings.RefreshIntervalMs, 500, 5000);
         _nicCollector.PreferredAdapterName = settings.PreferredNetworkAdapter;
+        _latencyProbe.Enabled = settings.EnableLatencyProbe;
         _mihomo.EndpointOverride = settings.MihomoEndpointOverride;
         _mihomo.SecretOverride = settings.MihomoSecretOverride;
     }
 
     public IReadOnlyList<string> GetAvailableNetworkAdapters() => _nicCollector.GetAvailableAdapters();
+
+    public Task<bool> CloseProxyConnectionAsync(string connectionId, CancellationToken ct = default)
+        => _mihomo.CloseConnectionAsync(connectionId, ct);
+
+    public Task<int> CloseProxyConnectionsAsync(IEnumerable<string> connectionIds, CancellationToken ct = default)
+        => _mihomo.CloseConnectionsByIdsAsync(connectionIds, ct);
+
+    public Task<(int? DirectMs, int? ProxyMs, string ProxyNode)> TriggerLatencyProbeAsync(CancellationToken ct = default)
+    {
+        var topNode = ResolveTopActiveProxyNode(LatestSnapshot.ActiveProxyConnections);
+        return _latencyProbe.ProbeNowAsync(topNode, LatestSnapshot.Network.MihomoConnected, ct);
+    }
 
     public void Start()
     {
@@ -158,6 +173,9 @@ public sealed class TelemetryHub : IDisposable
                 p.TopProxyNode)));
 
         var todayLedger = Ledger.GetSummary(nowLocal, 1);
+        var activeTopNode = ResolveTopActiveProxyNode(mihomoResult.Connections);
+        _latencyProbe.ScheduleIfDue(HighFrequencyDetailMode, activeTopNode, fusion.Summary.MihomoConnected);
+
         var netSummary = new NetworkSummary
         {
             TotalUpBps = fusion.Summary.TotalUpBps,
@@ -176,7 +194,10 @@ public sealed class TelemetryHub : IDisposable
             MihomoVersion = fusion.Summary.MihomoVersion,
             IsTunModeActive = fusion.Summary.IsTunModeActive,
             EtwNetworkAvailable = fusion.Summary.EtwNetworkAvailable,
-            ActiveAdapterName = fusion.Summary.ActiveAdapterName
+            ActiveAdapterName = fusion.Summary.ActiveAdapterName,
+            DirectPingMs = _latencyProbe.DirectPingMs,
+            ProxyPingMs = _latencyProbe.ProxyPingMs,
+            ProxyPingNode = _latencyProbe.ProxyPingNode
         };
 
         // 4. Collect FPS
@@ -408,6 +429,16 @@ public sealed class TelemetryHub : IDisposable
         }
 
         return result;
+    }
+
+    private static string? ResolveTopActiveProxyNode(IReadOnlyList<ProxyConnectionRecord> connections)
+    {
+        return connections
+            .Where(c => c.RouteKind == TrafficRouteKind.Proxy && !string.IsNullOrWhiteSpace(c.EffectiveNode))
+            .OrderByDescending(c => c.DownBps + c.UpBps)
+            .ThenByDescending(c => c.TotalDownloadBytes + c.TotalUploadBytes)
+            .Select(c => c.EffectiveNode)
+            .FirstOrDefault();
     }
 
     public void Dispose()

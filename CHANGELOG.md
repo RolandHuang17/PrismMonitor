@@ -1,5 +1,12 @@
 # Changelog
 
+## [v1.4.0] - 2026-12-15
+### Added
+- **Live Mihomo Connection Control**: Added right-click context menu on the active connections table to terminate a single connection (`DELETE /connections/{id}`), close all proxy connections for an app, or copy destination host / rule & node.
+- **7-Day Stacked Traffic Chart & Outbound Node Breakdown**: Extended `TrafficLedgerStore` with per-node byte tracking (`NodeBytes`), `GetDailySeries`, and `GetNodeBreakdown`, rendered in the Network tab via native `DailyTrafficChartCanvas`.
+- **UTF-8 BOM CSV Export**: Added one-click `导出 CSV` in the Network tab (`TrafficLedgerStore.ExportCsv` with RFC 4180 escaping) for Today or Last 7 Days reports.
+- **Gentle Direct & Proxy Latency Probe**: Added `LatencyProbeCollector` (non-blocking TCP RTT probe to `223.5.5.5:443` + on-demand/low-rate Mihomo `/proxies/{node}/delay` probe) with `测延迟` button and Overview readout.
+
 ## [v1.3.0] - 2026-12-15
 ### Added
 - **Per-Process Disk I/O**: Added real-time per-process read/write throughput via `GetProcessIoCounters` (`ProcessResourceCollector`), aggregated in `ProcessAggregator`, shown as a new `磁盘 I/O` column + `按磁盘 I/O` sort mode in the Compute tab.

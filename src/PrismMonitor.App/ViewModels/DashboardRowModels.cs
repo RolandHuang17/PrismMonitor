@@ -106,8 +106,10 @@ public sealed class ComputeProcessRow
 
 public sealed class ConnectionRow
 {
+    public string Id { get; init; } = string.Empty;
     public string ProcessName { get; init; } = string.Empty;
     public string ProcessPath { get; init; } = string.Empty;
+    public string RawHost { get; init; } = string.Empty;
     public string Destination { get; init; } = string.Empty;
     public string Rule { get; init; } = string.Empty;
     public string Node { get; init; } = string.Empty;
@@ -128,8 +130,10 @@ public sealed class ConnectionRow
 
     public static ConnectionRow From(ProxyConnectionRecord r) => new()
     {
+        Id = r.Id,
         ProcessName = r.ProcessName,
         ProcessPath = r.ProcessPath,
+        RawHost = !string.IsNullOrEmpty(r.Host) ? r.Host : r.DestinationIp,
         Destination = r.DisplayDestination,
         Rule = r.DisplayRule,
         Node = r.EffectiveNode,

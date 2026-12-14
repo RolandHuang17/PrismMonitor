@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using PrismMonitor.Core.Models;
 
@@ -53,6 +54,14 @@ public sealed class TrafficLedgerStore : IDisposable
             if (totalProxyUp > 0) day.TotalProxyUpBytes += totalProxyUp;
             if (totalProxyDown > 0) day.TotalProxyDownBytes += totalProxyDown;
 
+            long totalDirectDelta = Math.Max(0, totalDirectUp) + Math.Max(0, totalDirectDown);
+            if (totalDirectDelta > 0)
+            {
+                day.NodeBytes.TryGetValue("DIRECT", out long curDirect);
+                day.NodeBytes["DIRECT"] = curDirect + totalDirectDelta;
+            }
+
+            long attributedProxyDelta = 0;
             foreach (var app in perAppDeltas)
             {
                 if (app.DirectUp <= 0 && app.DirectDown <= 0 && app.ProxyUp <= 0 && app.ProxyDown <= 0)
@@ -76,10 +85,30 @@ public sealed class TrafficLedgerStore : IDisposable
 
                 entry.DirectUpBytes += Math.Max(0, app.DirectUp);
                 entry.DirectDownBytes += Math.Max(0, app.DirectDown);
-                entry.ProxyUpBytes += Math.Max(0, app.ProxyUp);
-                entry.ProxyDownBytes += Math.Max(0, app.ProxyDown);
+                long pUp = Math.Max(0, app.ProxyUp);
+                long pDown = Math.Max(0, app.ProxyDown);
+                entry.ProxyUpBytes += pUp;
+                entry.ProxyDownBytes += pDown;
                 if (!string.IsNullOrWhiteSpace(app.TopNode))
                     entry.LastProxyNode = app.TopNode;
+
+                long pDelta = pUp + pDown;
+                if (pDelta > 0)
+                {
+                    string nodeKey = !string.IsNullOrWhiteSpace(app.TopNode)
+                        ? app.TopNode.Trim()
+                        : (!string.IsNullOrWhiteSpace(entry.LastProxyNode) ? entry.LastProxyNode : "PROXY");
+                    day.NodeBytes.TryGetValue(nodeKey, out long curNode);
+                    day.NodeBytes[nodeKey] = curNode + pDelta;
+                    attributedProxyDelta += pDelta;
+                }
+            }
+
+            long totalProxyDelta = Math.Max(0, totalProxyUp) + Math.Max(0, totalProxyDown);
+            if (totalProxyDelta > attributedProxyDelta)
+            {
+                day.NodeBytes.TryGetValue("PROXY", out long curUnattributed);
+                day.NodeBytes["PROXY"] = curUnattributed + (totalProxyDelta - attributedProxyDelta);
             }
 
             if (totalDirectUp > 0 || totalDirectDown > 0 || totalProxyUp > 0 || totalProxyDown > 0)
@@ -159,6 +188,123 @@ public sealed class TrafficLedgerStore : IDisposable
                 Apps = list
             };
         }
+    }
+
+    public List<DailyTrafficPoint> GetDailySeries(DateTime localNow, int days = 7)
+    {
+        days = Math.Clamp(days, 1, RetentionDays);
+        lock (_lock)
+        {
+            var result = new List<DailyTrafficPoint>(days);
+            for (int i = days - 1; i >= 0; i--)
+            {
+                string key = localNow.AddDays(-i).ToString("yyyy-MM-dd");
+                if (_doc.Days.TryGetValue(key, out var day))
+                {
+                    result.Add(new DailyTrafficPoint(
+                        key,
+                        day.TotalDirectUpBytes + day.TotalDirectDownBytes,
+                        day.TotalProxyUpBytes + day.TotalProxyDownBytes));
+                }
+                else
+                {
+                    result.Add(new DailyTrafficPoint(key, 0, 0));
+                }
+            }
+            return result;
+        }
+    }
+
+    public List<NodeTrafficBreakdownItem> GetNodeBreakdown(DateTime localNow, int days = 1)
+    {
+        days = Math.Clamp(days, 1, RetentionDays);
+        lock (_lock)
+        {
+            var totals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            long grandTotal = 0;
+
+            for (int i = 0; i < days; i++)
+            {
+                string key = localNow.AddDays(-i).ToString("yyyy-MM-dd");
+                if (!_doc.Days.TryGetValue(key, out var day)) continue;
+
+                if (day.NodeBytes.Count > 0)
+                {
+                    foreach (var kv in day.NodeBytes)
+                    {
+                        if (kv.Value <= 0) continue;
+                        totals.TryGetValue(kv.Key, out long cur);
+                        totals[kv.Key] = cur + kv.Value;
+                        grandTotal += kv.Value;
+                    }
+                }
+                else
+                {
+                    // Fallback for legacy traffic-ledger.json records written before v1.4.0
+                    long d = day.TotalDirectUpBytes + day.TotalDirectDownBytes;
+                    if (d > 0)
+                    {
+                        totals.TryGetValue("DIRECT", out long curD);
+                        totals["DIRECT"] = curD + d;
+                        grandTotal += d;
+                    }
+                    foreach (var app in day.Apps.Values)
+                    {
+                        long p = app.ProxyUpBytes + app.ProxyDownBytes;
+                        if (p <= 0) continue;
+                        string node = string.IsNullOrWhiteSpace(app.LastProxyNode) ? "PROXY" : app.LastProxyNode;
+                        totals.TryGetValue(node, out long curP);
+                        totals[node] = curP + p;
+                        grandTotal += p;
+                    }
+                }
+            }
+
+            if (grandTotal <= 0) return new List<NodeTrafficBreakdownItem>();
+
+            return totals
+                .OrderByDescending(kv => kv.Value)
+                .Select(kv => new NodeTrafficBreakdownItem(
+                    kv.Key,
+                    kv.Value,
+                    Math.Round(kv.Value * 100.0 / grandTotal, 1),
+                    kv.Key.Equals("DIRECT", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+        }
+    }
+
+    public void ExportCsv(DateTime localNow, int days, string filePath)
+    {
+        var summary = GetSummary(localNow, days);
+        var sb = new StringBuilder();
+        sb.AppendLine("AppName,DirectDownBytes,DirectUpBytes,ProxyDownBytes,ProxyUpBytes,TotalDirectBytes,TotalProxyBytes,TotalBytes,LastProxyNode,ExecutablePath");
+        foreach (var app in summary.Apps)
+        {
+            sb.Append(EscapeCsv(app.AppName)).Append(',')
+              .Append(app.DirectDownBytes).Append(',')
+              .Append(app.DirectUpBytes).Append(',')
+              .Append(app.ProxyDownBytes).Append(',')
+              .Append(app.ProxyUpBytes).Append(',')
+              .Append(app.TotalDirectBytes).Append(',')
+              .Append(app.TotalProxyBytes).Append(',')
+              .Append(app.TotalBytes).Append(',')
+              .Append(EscapeCsv(app.LastProxyNode)).Append(',')
+              .AppendLine(EscapeCsv(app.ExecutablePath));
+        }
+
+        var dir = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+
+        File.WriteAllText(filePath, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+    }
+
+    private static string EscapeCsv(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        return value;
     }
 
     public void ResetToday(DateTime localNow)

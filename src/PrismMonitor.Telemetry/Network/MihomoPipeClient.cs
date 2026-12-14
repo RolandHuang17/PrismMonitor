@@ -256,6 +256,74 @@ public sealed class MihomoPipeClient : IDisposable
         };
     }
 
+    public async Task<bool> CloseConnectionAsync(string connectionId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(connectionId)) return false;
+        try
+        {
+            EnsureClient();
+            if (_httpClient == null) return false;
+            using var resp = await _httpClient.DeleteAsync($"http://localhost/connections/{Uri.EscapeDataString(connectionId)}", ct).ConfigureAwait(false);
+            return resp.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public async Task<int> CloseConnectionsByIdsAsync(IEnumerable<string> ids, CancellationToken ct = default)
+    {
+        int closed = 0;
+        foreach (var id in ids.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.Ordinal))
+        {
+            if (await CloseConnectionAsync(id, ct).ConfigureAwait(false))
+                closed++;
+        }
+        return closed;
+    }
+
+    public async Task<int?> MeasureProxyDelayAsync(string proxyName, int timeoutMs = 2500, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(proxyName) ||
+            proxyName.Equals("DIRECT", StringComparison.OrdinalIgnoreCase) ||
+            proxyName.Equals("REJECT", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        try
+        {
+            EnsureClient();
+            if (_httpClient == null) return null;
+            var url = $"http://localhost/proxies/{Uri.EscapeDataString(proxyName)}/delay?timeout={Math.Clamp(timeoutMs, 500, 8000)}&url=http://www.gstatic.com/generate_204";
+            using var resp = await _httpClient.GetAsync(url, ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) return null;
+            var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            return ParseDelayResponse(json);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static int? ParseDelayResponse(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("delay", out var val) && val.TryGetInt32(out int ms) && ms > 0)
+                return ms;
+        }
+        catch
+        {
+            // Ignore malformed JSON
+        }
+        return null;
+    }
+
     public static (TrafficRouteKind RouteKind, string EffectiveNode) ClassifyRoute(string[] chains)
     {
         if (chains == null || chains.Length == 0)

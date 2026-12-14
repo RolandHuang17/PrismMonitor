@@ -2,13 +2,12 @@
 
 A lightweight, native **Windows 11** system monitor built with **C# (.NET 8) + WPF** (Fluent Glass UI), designed for low background CPU/memory overhead (~47 MB WorkingSet) and rich per-process telemetry.
 
-## Features (v1.3.0)
+## Features (v1.4.0)
 
-- **Per-Process Network Split (Direct vs. Proxy) + Persistent Daily Ledger**
+- **Per-Process Network Split (Direct vs. Proxy), Node Analytics & Live Connection Control**
   - Integrates natively with **Clash Verge / Mihomo** (`\\.\pipe\verge-mihomo-*`) + Windows `GetExtendedTcpTable`/`GetExtendedUdpTable` port-to-PID mapping + Windows Kernel ETW (`NetworkTCPIP`).
   - Baseline connection seeding + `start` timestamp filtering eliminates first-poll spikes when connecting or reconnecting to Mihomo.
-  - Works in both **System Proxy** and **TUN** modes without double-counting the proxy core (`verge-mihomo`).
-  - Splits every application's upload/download speed and cumulative traffic into **Direct (普通直连)** and **Proxy (梯子流量)**, with live connection drill-down (host, rule, outbound node) and a persistent 14-day local traffic ledger (`Session` / `Today` / `Last 7 Days`).
+  - Splits every application's upload/download speed and cumulative traffic into **Direct (普通直连)** and **Proxy (梯子流量)**, with live connection drill-down (host, rule, outbound node), right-click connection termination (`DELETE /connections/{id}`), 7-day stacked traffic bar chart, outbound node share breakdown, UTF-8 BOM CSV export, and gentle Direct/Proxy latency probing.
 - **Per-Process CPU, RAM, GPU, VRAM & Disk I/O**
   - Task-Manager-accurate system CPU% via Win32 `GetSystemTimes` + zero-PDH per-core CPU bars (`NtQuerySystemInformation`) + per-process CPU%, Working Set, Private Memory, and real-time Disk Read/Write I/O (`GetProcessIoCounters`), with **Group by App** (default) or **Expand by PID** toggle.
   - Per-process GPU% (3D / Copy / VideoDecode) and Dedicated/Shared VRAM via native Windows PDH (`PdhAddEnglishCounterW`, locale-independent) across both dedicated NVIDIA GPUs and integrated GPUs.

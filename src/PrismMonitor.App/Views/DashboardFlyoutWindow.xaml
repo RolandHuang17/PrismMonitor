@@ -261,7 +261,10 @@
                                                   PeakLabelBrush="{DynamicResource TextMutedBrush}"
                                                   Margin="0,4" />
 
-                        <TextBlock x:Name="OvNetSession" Grid.Row="3" Text="本次: 直连 0 B | 梯子 0 B" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" TextTrimming="CharacterEllipsis" />
+                        <DockPanel Grid.Row="3">
+                            <TextBlock x:Name="OvNetSession" Text="本次: 直连 0 B | 梯子 0 B" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="OvNetLatency" Text="" HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="8,0,0,0" />
+                        </DockPanel>
                     </Grid>
                 </Border>
 
@@ -396,6 +399,7 @@
             <Grid x:Name="PanelNetwork" Grid.Row="2" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="1.3*" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="1*" />
@@ -412,15 +416,40 @@
                         <RadioButton x:Name="NetFilterDirect" Style="{StaticResource MiniFilterButton}" Content="仅直连" Checked="NetFilter_Changed" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button x:Name="BtnResetTodayLedger" Style="{StaticResource FluentButtonStyle}" Click="BtnResetTodayLedger_Click" Visibility="Collapsed" Content="清空今日" FontSize="11" Padding="8,4" Margin="0,0,8,0" />
+                        <Button x:Name="BtnProbeLatency" Style="{StaticResource FluentButtonStyle}" Click="BtnProbeLatency_Click" Content="测延迟" FontSize="11" Padding="8,4" Margin="0,0,6,0" ToolTip="测试直连与当前梯子出口节点延迟" />
+                        <Button x:Name="BtnExportCsv" Style="{StaticResource FluentButtonStyle}" Click="BtnExportCsv_Click" Content="导出 CSV" FontSize="11" Padding="8,4" Margin="0,0,6,0" ToolTip="导出当前范围流量统计为 CSV 报表" />
+                        <Button x:Name="BtnResetTodayLedger" Style="{StaticResource FluentButtonStyle}" Click="BtnResetTodayLedger_Click" Visibility="Collapsed" Content="清空今日" FontSize="11" Padding="8,4" Margin="0,0,6,0" />
                         <TextBox x:Name="NetSearchBox"
-                                 Width="170"
+                                 Width="155"
                                  controls:TextBoxHelper.Placeholder="搜索进程名..."
                                  TextChanged="SearchBox_TextChanged" />
                     </StackPanel>
                 </DockPanel>
 
-                <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="4">
+                <!-- 7-Day Stacked Chart + Node Breakdown Strip -->
+                <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="10,7" Margin="0,0,0,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="260" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <controls:DailyTrafficChartCanvas x:Name="NetDailyChart"
+                                                          Grid.Column="0"
+                                                          Height="62"
+                                                          GridBrush="{DynamicResource SparklineGridBrush}"
+                                                          LabelBrush="{DynamicResource TextMutedBrush}" />
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock x:Name="NetNodesHeader" Text="出口节点流量占比 (今日)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="NetLatencyBadge" Text="" HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource DirectBrush}" FontFamily="{StaticResource MonoFont}" />
+                            </DockPanel>
+                            <TextBlock x:Name="NetNodeBreakdownText" Text="暂无账本节点统计" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="4">
                     <DataGrid x:Name="NetProcessGrid" Style="{StaticResource GlassDataGrid}" SelectionChanged="NetProcessGrid_SelectionChanged">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Header="应用进程" Width="1.35*">
@@ -441,13 +470,22 @@
                     </DataGrid>
                 </Border>
 
-                <DockPanel Grid.Row="2" Margin="0,10,0,6">
-                    <TextBlock x:Name="ConnHeaderText" Text="Clash Verge 实时连接明细（点击上方进程可筛选）" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                <DockPanel Grid.Row="3" Margin="0,10,0,6">
+                    <TextBlock x:Name="ConnHeaderText" Text="Clash Verge 实时连接明细（点击上方进程可筛选，右键可断开）" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                     <Button x:Name="ClearProcFilterBtn" Style="{StaticResource FluentButtonStyle}" Click="ClearProcFilterBtn_Click" Visibility="Collapsed" HorizontalAlignment="Right" Padding="8,2" Content="显示全部连接" FontSize="11" />
                 </DockPanel>
 
-                <Border Grid.Row="3" Style="{StaticResource CardStyle}" Padding="4">
+                <Border Grid.Row="4" Style="{StaticResource CardStyle}" Padding="4">
                     <DataGrid x:Name="ProxyConnGrid" Style="{StaticResource GlassDataGrid}">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="断开此连接" Click="CloseSelectedConn_Click" />
+                                <MenuItem Header="断开该应用全部代理连接" Click="CloseAppConns_Click" />
+                                <Separator />
+                                <MenuItem Header="复制目标域名 / IP" Click="CopyConnDest_Click" />
+                                <MenuItem Header="复制命中规则与节点" Click="CopyConnRule_Click" />
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="应用" Binding="{Binding ProcessName}" Width="0.9*" />
                             <DataGridTextColumn Header="分流" Binding="{Binding RouteTag}" Width="54" />
@@ -586,6 +624,7 @@
 
                             <TextBlock Text="监控网卡选择" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                             <ComboBox x:Name="CmbNetworkAdapter" Margin="0,0,0,8" SelectionChanged="CmbNetworkAdapter_SelectionChanged" />
+                            <CheckBox x:Name="ChkLatencyProbe" Content="启用直连与梯子延迟探测 (仅后台轻量采样)" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
 
                             <TextBlock Text="后台刷新间隔" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                             <ComboBox x:Name="CmbRefreshRate" Margin="0,0,0,12" SelectionChanged="CmbRefreshRate_SelectionChanged">

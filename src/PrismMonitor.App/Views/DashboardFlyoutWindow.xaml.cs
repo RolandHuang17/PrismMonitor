@@ -17,6 +17,9 @@ public partial class DashboardFlyoutWindow : Window
     private readonly AppSettings _settings;
     private readonly TrafficLedgerStore _ledger;
     private readonly Func<IReadOnlyList<string>> _getAdapters;
+    private readonly Func<string, Task<bool>> _closeConnection;
+    private readonly Func<IEnumerable<string>, Task<int>> _closeConnections;
+    private readonly Func<Task<(int? DirectMs, int? ProxyMs, string ProxyNode)>> _probeLatency;
     private readonly Action _saveSettings;
     private readonly Action _applySettings;
     private readonly Action _toggleTheme;
@@ -27,11 +30,16 @@ public partial class DashboardFlyoutWindow : Window
     private bool _loadingSettingsUi;
     private DateTime _lastShownUtc = DateTime.MinValue;
     private bool _suppressAutoHide;
+    private string? _transientConnNotice;
+    private DateTime _transientConnNoticeUntilUtc = DateTime.MinValue;
 
     public DashboardFlyoutWindow(
         AppSettings settings,
         TrafficLedgerStore ledger,
         Func<IReadOnlyList<string>> getAdapters,
+        Func<string, Task<bool>> closeConnection,
+        Func<IEnumerable<string>, Task<int>> closeConnections,
+        Func<Task<(int? DirectMs, int? ProxyMs, string ProxyNode)>> probeLatency,
         Action saveSettings,
         Action applySettings,
         Action toggleTheme,
@@ -41,6 +49,9 @@ public partial class DashboardFlyoutWindow : Window
         _settings = settings;
         _ledger = ledger;
         _getAdapters = getAdapters;
+        _closeConnection = closeConnection;
+        _closeConnections = closeConnections;
+        _probeLatency = probeLatency;
         _saveSettings = saveSettings;
         _applySettings = applySettings;
         _toggleTheme = toggleTheme;
@@ -76,6 +87,7 @@ public partial class DashboardFlyoutWindow : Window
             ChkShowGameHud.IsChecked = _settings.ShowGameHud;
             ChkLockPill.IsChecked = _settings.PillLocked;
             ChkClickThrough.IsChecked = _settings.PillClickThrough;
+            ChkLatencyProbe.IsChecked = _settings.EnableLatencyProbe;
 
             ChkTbNet.IsChecked = _settings.TbShowNetwork;
             ChkTbCpu.IsChecked = _settings.TbShowCpu;
@@ -178,6 +190,7 @@ public partial class DashboardFlyoutWindow : Window
         long sessDirect = snap.Network.SessionDirectDownBytes + snap.Network.SessionDirectUpBytes;
         long sessProxy = snap.Network.SessionProxyDownBytes + snap.Network.SessionProxyUpBytes;
         OvNetSession.Text = $"本次: 直{Formatters.FormatBytes(sessDirect)} / 梯{Formatters.FormatBytes(sessProxy)}  ·  今日: 直{Formatters.FormatBytes(snap.Network.TodayDirectBytes)} / 梯{Formatters.FormatBytes(snap.Network.TodayProxyBytes)}";
+        OvNetLatency.Text = FormatLatencySummary(snap.Network);
 
         // CPU
         OvCpuName.Text = string.IsNullOrEmpty(snap.Hardware.CpuName) ? "Processor" : snap.Hardware.CpuName;
@@ -291,6 +304,25 @@ public partial class DashboardFlyoutWindow : Window
         bool isToday = NetScopeToday.IsChecked == true;
         bool is7Days = NetScope7Days.IsChecked == true;
         BtnResetTodayLedger.Visibility = isToday ? Visibility.Visible : Visibility.Collapsed;
+
+        var nowLocal = DateTime.Now;
+        int breakdownDays = is7Days ? 7 : 1;
+        NetDailyChart.Points = _ledger.GetDailySeries(nowLocal, 7);
+        NetNodesHeader.Text = is7Days ? "出口节点流量占比 (近7天)" : "出口节点流量占比 (今日)";
+        var nodes = _ledger.GetNodeBreakdown(nowLocal, breakdownDays);
+        NetNodeBreakdownText.Text = nodes.Count > 0
+            ? string.Join("  ·  ", nodes.Take(5).Select(n => $"{n.NodeName} {n.SharePercent:0.#}% ({Formatters.FormatBytes(n.Bytes)})"))
+            : "暂无节点累计数据";
+        NetLatencyBadge.Text = FormatLatencySummary(snap.Network);
+
+        if (_transientConnNotice != null && DateTime.UtcNow <= _transientConnNoticeUntilUtc)
+        {
+            ConnHeaderText.Text = _transientConnNotice;
+        }
+        else if (string.IsNullOrEmpty(_selectedNetProcessKey))
+        {
+            ConnHeaderText.Text = "Clash Verge 实时连接明细（点击上方进程可筛选，右键可断开）";
+        }
 
         List<NetworkProcessRow> rows;
         if (isToday || is7Days)
@@ -492,11 +524,116 @@ public partial class DashboardFlyoutWindow : Window
         }
     }
 
+    private static string FormatLatencySummary(NetworkSummary net)
+    {
+        if (!net.DirectPingMs.HasValue && !net.ProxyPingMs.HasValue) return string.Empty;
+        var parts = new List<string>(2);
+        if (net.DirectPingMs.HasValue) parts.Add($"直连 {net.DirectPingMs.Value}ms");
+        if (net.ProxyPingMs.HasValue) parts.Add($"梯子 {net.ProxyPingMs.Value}ms");
+        return string.Join(" · ", parts);
+    }
+
+    private void SetTransientConnNotice(string message)
+    {
+        _transientConnNotice = message;
+        _transientConnNoticeUntilUtc = DateTime.UtcNow.AddSeconds(4);
+        ConnHeaderText.Text = message;
+    }
+
+    private async void BtnProbeLatency_Click(object sender, RoutedEventArgs e)
+    {
+        BtnProbeLatency.IsEnabled = false;
+        BtnProbeLatency.Content = "测速中...";
+        try
+        {
+            var (directMs, proxyMs, node) = await _probeLatency();
+            var parts = new List<string>();
+            if (directMs.HasValue) parts.Add($"直连 {directMs.Value}ms");
+            if (proxyMs.HasValue) parts.Add($"{node} {proxyMs.Value}ms");
+            NetLatencyBadge.Text = parts.Count > 0 ? string.Join(" · ", parts) : "探测超时";
+            OvNetLatency.Text = FormatLatencySummary(new NetworkSummary { DirectPingMs = directMs, ProxyPingMs = proxyMs });
+        }
+        finally
+        {
+            BtnProbeLatency.IsEnabled = true;
+            BtnProbeLatency.Content = "测延迟";
+        }
+    }
+
+    private void BtnExportCsv_Click(object sender, RoutedEventArgs e)
+    {
+        _suppressAutoHide = true;
+        try
+        {
+            bool is7Days = NetScope7Days.IsChecked == true;
+            int days = is7Days ? 7 : 1;
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "导出流量报表 (CSV)",
+                Filter = "CSV 文件 (*.csv)|*.csv",
+                FileName = $"PrismMonitor_Traffic_{(is7Days ? "7Days" : "Today")}_{DateTime.Now:yyyyMMdd_HHmm}.csv"
+            };
+            if (dlg.ShowDialog() == true)
+            {
+                _ledger.ExportCsv(DateTime.Now, days, dlg.FileName);
+                SetTransientConnNotice($"✓ 已导出 CSV 报表：{Path.GetFileName(dlg.FileName)}");
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show($"导出失败: {ex.Message}", "PrismMonitor", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _suppressAutoHide = false;
+        }
+    }
+
+    private async void CloseSelectedConn_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProxyConnGrid.SelectedItem is not ConnectionRow row || string.IsNullOrEmpty(row.Id)) return;
+        bool ok = await _closeConnection(row.Id);
+        SetTransientConnNotice(ok
+            ? $"✓ 已断开连接：{row.ProcessName} -> {row.Destination}"
+            : $"断开连接失败（连接可能已关闭）");
+    }
+
+    private async void CloseAppConns_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProxyConnGrid.SelectedItem is not ConnectionRow row) return;
+        var normTarget = NormalizeProcMatch(!string.IsNullOrEmpty(row.ProcessPath) ? row.ProcessPath : row.ProcessName);
+        var ids = _latest.ActiveProxyConnections
+            .Where(c => NormalizeProcMatch(!string.IsNullOrEmpty(c.ProcessPath) ? c.ProcessPath : c.ProcessName)
+                .Equals(normTarget, StringComparison.OrdinalIgnoreCase))
+            .Select(c => c.Id)
+            .ToList();
+        if (ids.Count == 0) return;
+
+        int closed = await _closeConnections(ids);
+        SetTransientConnNotice($"✓ 已断开 {row.ProcessName} 的 {closed}/{ids.Count} 条代理连接");
+    }
+
+    private void CopyConnDest_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProxyConnGrid.SelectedItem is ConnectionRow row && !string.IsNullOrEmpty(row.RawHost))
+        {
+            System.Windows.Clipboard.SetText(row.RawHost);
+        }
+    }
+
+    private void CopyConnRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProxyConnGrid.SelectedItem is ConnectionRow row)
+        {
+            System.Windows.Clipboard.SetText($"{row.Rule} -> {row.Node}");
+        }
+    }
+
     private void ClearProcFilterBtn_Click(object sender, RoutedEventArgs e)
     {
         _selectedNetProcessKey = null;
         NetProcessGrid.SelectedItem = null;
-        ConnHeaderText.Text = "Clash Verge 实时连接明细（点击上方进程可筛选）";
+        ConnHeaderText.Text = "Clash Verge 实时连接明细（点击上方进程可筛选，右键可断开）";
         ClearProcFilterBtn.Visibility = Visibility.Collapsed;
         UpdateNetworkTab(_latest);
     }
@@ -557,6 +694,7 @@ public partial class DashboardFlyoutWindow : Window
         _settings.ShowGameHud = ChkShowGameHud.IsChecked == true;
         _settings.PillLocked = ChkLockPill.IsChecked == true;
         _settings.PillClickThrough = ChkClickThrough.IsChecked == true;
+        _settings.EnableLatencyProbe = ChkLatencyProbe.IsChecked == true;
 
         _settings.TbShowNetwork = ChkTbNet.IsChecked == true;
         _settings.TbShowCpu = ChkTbCpu.IsChecked == true;

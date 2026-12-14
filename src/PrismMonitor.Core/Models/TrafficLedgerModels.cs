@@ -19,7 +19,12 @@ public sealed class DailyTrafficRecord
     public long TotalProxyUpBytes { get; set; }
     public long TotalProxyDownBytes { get; set; }
     public Dictionary<string, AppTrafficEntry> Apps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, long> NodeBytes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
+
+public readonly record struct DailyTrafficPoint(string DateKey, long DirectBytes, long ProxyBytes);
+
+public readonly record struct NodeTrafficBreakdownItem(string NodeName, long Bytes, double SharePercent, bool IsDirect);
 
 public sealed class TrafficLedgerDocument
 {

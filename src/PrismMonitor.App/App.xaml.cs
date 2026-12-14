@@ -102,7 +102,17 @@ public partial class App : Application
         _hub = new TelemetryHub();
         _hub.UpdateSettings(_settings);
 
-        _dashboardWindow = new DashboardFlyoutWindow(_settings, _hub.Ledger, () => _hub.GetAvailableNetworkAdapters(), SaveSettings, ApplyDisplaySettings, ToggleTheme, OnDashboardVisibilityChanged);
+        _dashboardWindow = new DashboardFlyoutWindow(
+            _settings,
+            _hub.Ledger,
+            () => _hub.GetAvailableNetworkAdapters(),
+            id => _hub.CloseProxyConnectionAsync(id),
+            ids => _hub.CloseProxyConnectionsAsync(ids),
+            () => _hub.TriggerLatencyProbeAsync(),
+            SaveSettings,
+            ApplyDisplaySettings,
+            ToggleTheme,
+            OnDashboardVisibilityChanged);
         _pillWindow = new FloatingPillWindow(_settings, OpenDashboardFromPill, SaveSettings, ToggleTheme, QuitApp);
         _taskbarWindow = new TaskbarWidgetWindow(_settings, OpenDashboardFromTaskbar, SaveSettings, ApplyDisplaySettings, QuitApp);
         _taskbarEmbedder = new TaskbarEmbedder(_taskbarWindow, () => _taskbarWindow.DesiredWidthDip);
@@ -289,6 +299,10 @@ public partial class App : Application
                     sessionProxyUpBytes = snap.Network.SessionProxyUpBytes,
                     todayDirectBytes = snap.Network.TodayDirectBytes,
                     todayProxyBytes = snap.Network.TodayProxyBytes,
+                    directPingMs = snap.Network.DirectPingMs,
+                    proxyPingMs = snap.Network.ProxyPingMs,
+                    proxyPingNode = snap.Network.ProxyPingNode,
+                    todayNodeBreakdown = hub.Ledger.GetNodeBreakdown(DateTime.Now, 1),
                     activeProxyConnectionCount = snap.ActiveProxyConnections.Count
                 },
                 hardware = new

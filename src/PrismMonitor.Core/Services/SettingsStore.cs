@@ -42,6 +42,7 @@ public sealed class AppSettings
 
     public int RefreshIntervalMs { get; set; } = 1000;
     public string PreferredNetworkAdapter { get; set; } = string.Empty;
+    public bool EnableLatencyProbe { get; set; } = true;
     public string MihomoEndpointOverride { get; set; } = string.Empty;
     public string MihomoSecretOverride { get; set; } = string.Empty;
     public bool AutoStartElevated { get; set; } = false;
