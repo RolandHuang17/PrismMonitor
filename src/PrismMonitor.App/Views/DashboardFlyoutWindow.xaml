@@ -20,7 +20,7 @@
             <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="CornerRadius" Value="13" />
             <Setter Property="Padding" Value="14,12" />
         </Style>
 
@@ -28,14 +28,14 @@
             <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Padding" Value="13,6" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -43,7 +43,8 @@
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBgBrush}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBgBrush}" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBgBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -168,14 +169,23 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource DirectBrush}" Margin="0,0,8,0" />
+                    <!-- Vector Prism Brand Mark -->
+                    <Grid Width="18" Height="18" Margin="0,0,9,0" VerticalAlignment="Center">
+                        <Path Data="M 9,0.8 L 16.8,9.8 L 9,9 Z" Fill="#A78BFA" />
+                        <Path Data="M 9,0.8 L 9,9 L 1.2,9.8 Z" Fill="#38BDF8" />
+                        <Path Data="M 1.2,9.8 L 9,9 L 9,17.2 Z" Fill="#0284C7" />
+                        <Path Data="M 9,9 L 16.8,9.8 L 9,17.2 Z" Fill="#6D28D9" />
+                    </Grid>
                     <TextBlock Text="PrismMonitor" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
-                    <Border Margin="7,0,0,0" Padding="6,2" CornerRadius="5" Background="{DynamicResource SelectedBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
-                        <TextBlock x:Name="VersionBadgeText" Text="v1.2.0" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource DirectBrush}" FontFamily="{StaticResource MonoFont}" />
+                    <Border Margin="8,0,0,0" Padding="6,2" CornerRadius="5" Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="VersionBadgeText" Text="v1.8.0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource DirectBrush}" FontFamily="{StaticResource MonoFont}" />
                     </Border>
 
-                    <Border x:Name="ClashBadge" Margin="10,0,0,0" Padding="8,3" CornerRadius="6" Background="{DynamicResource CardAltBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
-                        <TextBlock x:Name="ClashBadgeText" Text="Clash Verge 检测中..." FontSize="11" Foreground="{DynamicResource ProxyBrush}" FontFamily="{StaticResource UiFont}" />
+                    <Border x:Name="ClashBadge" Margin="10,0,0,0" Padding="9,3" CornerRadius="10" Background="{DynamicResource CardAltBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="ClashStatusDot" Width="6" Height="6" Fill="{DynamicResource CpuBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ClashBadgeText" Text="Clash Verge 检测中..." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource UiFont}" />
+                        </StackPanel>
                     </Border>
 
                     <Button x:Name="ElevateButton"
@@ -192,19 +202,57 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="PinButton" Style="{StaticResource FluentButtonStyle}" Click="PinButton_Click" Padding="9,4" Margin="0,0,6,0" Content="📌 自动收起" FontSize="11.5" ToolTip="切换点击外部自动收起 / 置顶常驻" />
-                    <Button Style="{StaticResource FluentButtonStyle}" Click="ThemeButton_Click" Padding="9,4" Margin="0,0,6,0" Content="◐ 主题" FontSize="11.5" />
-                    <Button Style="{StaticResource FluentButtonStyle}" Click="HideButton_Click" Padding="9,4" Content="✕ 收起" FontSize="11.5" />
+                    <Button x:Name="PinButton" Style="{StaticResource IconButtonStyle}" Click="PinButton_Click" Padding="9,5" Margin="0,0,4,0" ToolTip="切换点击外部自动收起 / 置顶常驻 (Ctrl+P)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="PinGlyph" Text="&#xE718;" FontFamily="Segoe Fluent Icons" FontSize="12" VerticalAlignment="Center" Margin="0,0,5,0" />
+                            <TextBlock x:Name="PinLabel" Text="自动收起" FontSize="11.5" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource IconButtonStyle}" Click="ThemeButton_Click" Padding="8,5" Margin="0,0,4,0" ToolTip="切换主题皮肤">
+                        <TextBlock Text="&#xE790;" FontFamily="Segoe Fluent Icons" FontSize="13" VerticalAlignment="Center" />
+                    </Button>
+                    <Button Style="{StaticResource IconButtonStyle}" Click="HideButton_Click" Padding="8,5" ToolTip="收起 (Esc)">
+                        <TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="12" VerticalAlignment="Center" />
+                    </Button>
                 </StackPanel>
             </Grid>
 
-            <!-- Navigation Tabs -->
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-                <RadioButton x:Name="TabOverview" Style="{StaticResource PillTabButton}" Content="总览仪表盘" IsChecked="True" Checked="Tab_Checked" Margin="0,0,6,0" />
-                <RadioButton x:Name="TabNetwork" Style="{StaticResource PillTabButton}" Content="网络与梯子分流" Checked="Tab_Checked" Margin="0,0,6,0" />
-                <RadioButton x:Name="TabCompute" Style="{StaticResource PillTabButton}" Content="CPU / GPU / 内存" Checked="Tab_Checked" Margin="0,0,6,0" />
-                <RadioButton x:Name="TabHardware" Style="{StaticResource PillTabButton}" Content="系统设置" Checked="Tab_Checked" />
-            </StackPanel>
+            <!-- Recessed Segmented Navigation Tabs -->
+            <Border Grid.Row="1"
+                    HorizontalAlignment="Left"
+                    Margin="0,0,0,12"
+                    Padding="3"
+                    CornerRadius="10"
+                    Background="{DynamicResource SegmentedBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="TabOverview" Style="{StaticResource PillTabButton}" IsChecked="True" Checked="Tab_Checked" Margin="0,0,3,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe Fluent Icons" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="总览仪表盘" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="TabNetwork" Style="{StaticResource PillTabButton}" Checked="Tab_Checked" Margin="0,0,3,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE774;" FontFamily="Segoe Fluent Icons" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="网络与梯子分流" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="TabCompute" Style="{StaticResource PillTabButton}" Checked="Tab_Checked" Margin="0,0,3,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE950;" FontFamily="Segoe Fluent Icons" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="CPU / GPU / 内存" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="TabHardware" Style="{StaticResource PillTabButton}" Checked="Tab_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="系统设置" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </Border>
 
             <!-- TAB 1: OVERVIEW -->
             <Grid x:Name="PanelOverview" Grid.Row="2">
@@ -581,17 +629,17 @@
                                 <ComboBoxItem Content="跟随 Windows 系统主题" Tag="System" />
                             </ComboBox>
 
-                            <CheckBox x:Name="ChkShowPill" Content="显示桌面悬浮胶囊条" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <CheckBox x:Name="ChkPillCompact" Content="悬浮胶囊极简紧凑模式" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <CheckBox x:Name="ChkPillAutoHide" Content="悬浮胶囊贴边自动收起" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <CheckBox x:Name="ChkLockPill" Content="锁定桌面悬浮胶囊位置" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <CheckBox x:Name="ChkClickThrough" Content="桌面悬浮胶囊鼠标穿透" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkShowPill" Style="{StaticResource FluentToggleSwitchStyle}" Content="显示桌面悬浮胶囊条" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkPillCompact" Style="{StaticResource FluentToggleSwitchStyle}" Content="悬浮胶囊极简紧凑模式" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkPillAutoHide" Style="{StaticResource FluentToggleSwitchStyle}" Content="悬浮胶囊贴边自动收起" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkLockPill" Style="{StaticResource FluentToggleSwitchStyle}" Content="锁定桌面悬浮胶囊位置" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkClickThrough" Style="{StaticResource FluentToggleSwitchStyle}" Content="桌面悬浮胶囊鼠标穿透" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
                             <TextBlock x:Name="TxtPillOpacityLabel" Text="悬浮胶囊透明度: 90%" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,2" />
-                            <Slider x:Name="SldPillOpacity" Minimum="35" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,8" ValueChanged="SldPillOpacity_ValueChanged" />
+                            <Slider x:Name="SldPillOpacity" Minimum="35" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,9" ValueChanged="SldPillOpacity_ValueChanged" />
 
-                            <CheckBox x:Name="ChkShowTaskbar" Content="显示 Windows 11 任务栏嵌入条" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <CheckBox x:Name="ChkShowGameHud" Content="启用 Alt+F12 游戏内点击穿透 HUD" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <CheckBox x:Name="ChkHudGraph" Content="游戏 HUD 显示帧时间曲线 (Frametime)" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkShowTaskbar" Style="{StaticResource FluentToggleSwitchStyle}" Content="显示 Windows 11 任务栏嵌入条" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkShowGameHud" Style="{StaticResource FluentToggleSwitchStyle}" Content="启用 Alt+F12 游戏内点击穿透 HUD" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkHudGraph" Style="{StaticResource FluentToggleSwitchStyle}" Content="游戏 HUD 显示帧时间曲线 (Frametime)" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
 
                             <DockPanel Margin="0,0,0,4">
                                 <TextBlock Text="游戏 HUD 屏幕角位" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
@@ -606,6 +654,13 @@
                             </ComboBox>
                             <TextBlock x:Name="TxtHudOpacityLabel" Text="游戏 HUD 透明度: 90%" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,2" />
                             <Slider x:Name="SldHudOpacity" Minimum="40" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,10" ValueChanged="SldHudOpacity_ValueChanged" />
+
+                            <TextBlock Text="任务栏视觉样式" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                            <ComboBox x:Name="CmbTaskbarStyle" Margin="0,0,0,8" SelectionChanged="CmbTaskbarStyle_SelectionChanged">
+                                <ComboBoxItem Content="现代微进度条（推荐）" Tag="ModernBars" />
+                                <ComboBoxItem Content="极简双行文字" Tag="CompactMinimal" />
+                                <ComboBoxItem Content="纯净网速条 (超窄)" Tag="NetFocus" />
+                            </ComboBox>
 
                             <TextBlock Text="任务栏显示列" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
                             <WrapPanel Margin="0,0,0,8">
@@ -639,7 +694,7 @@
 
                             <TextBlock Text="监控网卡选择" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                             <ComboBox x:Name="CmbNetworkAdapter" Margin="0,0,0,8" SelectionChanged="CmbNetworkAdapter_SelectionChanged" />
-                            <CheckBox x:Name="ChkLatencyProbe" Content="启用直连与梯子延迟探测 (仅后台轻量采样)" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkLatencyProbe" Style="{StaticResource FluentToggleSwitchStyle}" Content="启用直连与梯子延迟探测 (仅后台轻量采样)" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
 
                             <TextBlock Text="后台刷新间隔" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                             <ComboBox x:Name="CmbRefreshRate" Margin="0,0,0,12" SelectionChanged="CmbRefreshRate_SelectionChanged">
@@ -650,7 +705,7 @@
 
                             <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,2,0,10" />
                             <TextBlock Text="智能告警阈值（带冷却与回差防抖）" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
-                            <CheckBox x:Name="ChkEnableAlerts" Content="启用系统托盘超限告警通知" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkEnableAlerts" Style="{StaticResource FluentToggleSwitchStyle}" Content="启用系统托盘超限告警通知" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />

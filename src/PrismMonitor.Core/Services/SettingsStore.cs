@@ -27,6 +27,13 @@ public enum TaskbarAlignmentMode
     TaskbarLeft
 }
 
+public enum TaskbarVisualStyle
+{
+    ModernBars,
+    CompactMinimal,
+    NetFocus
+}
+
 public sealed class AppSettings
 {
     public AppThemeMode Theme { get; set; } = AppThemeMode.DarkGlass;
@@ -42,6 +49,7 @@ public sealed class AppSettings
     public double PillOpacity { get; set; } = 0.90;
 
     public TaskbarAlignmentMode TaskbarAlignment { get; set; } = TaskbarAlignmentMode.TrayLeft;
+    public TaskbarVisualStyle TaskbarStyle { get; set; } = TaskbarVisualStyle.ModernBars;
     public int TaskbarOffsetX { get; set; } = 0;
     public bool TbShowNetwork { get; set; } = true;
     public bool TbShowCpu { get; set; } = true;

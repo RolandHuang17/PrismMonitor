@@ -1,5 +1,12 @@
 # Changelog
 
+## [v1.8.0] - 2026-12-15
+### Redesigned & Optimized (Zero-WinForms Fluent Overhaul)
+- **Removed WinForms & `System.Drawing` (`NativeTrayIconService` + `TrayMenuWindow`)**: Replaced `System.Windows.Forms.NotifyIcon`, WinForms `ContextMenuStrip`, and `System.Drawing` process icon extraction with pure Win32 `Shell_NotifyIconW` (`NOTIFYICON_VERSION_4`, `TaskbarCreated` auto-recovery), `SHGetFileInfoW`, and a custom WPF Fluent Glass `TrayMenuWindow` (`Width="264"`).
+- **Bespoke Multi-Resolution Crystal Prism Icon (`Assets\PrismMonitor.ico`)**: Replaced runtime GDI icon drawing with a 4x-supersampled multi-resolution (`16..256px`) squircle prism icon with an Obsidian backdrop and glowing 4-facet cyan/violet crystal geometry.
+- **Redesigned Taskbar Bar (`TaskbarVisualStyle`)**: Added three selectable taskbar visual modes (`ModernBars` default with 2px CPU/GPU/RAM micro-progress bars, `CompactMinimal`, and `NetFocus`), glowing Direct/Proxy status dots, rich glass hover card tooltip with Direct/Proxy ratio bar, and calm monochrome + alert typography.
+- **Fluent Glass UI Polish Across Pill, Dashboard & Sparklines**: Added `FluentToggleSwitchStyle`, `IconButtonStyle`, custom glass tooltips, recessed `SegmentedBgBrush` navigation dock, smoother Catmull-Rom Bezier splines (`SparklineCanvas`), crisp vector Prism emblems in headers, and `--preview <dir>` headless visual rendering harness.
+
 ## [v1.7.0] - 2026-12-15
 ### Removed & Simplified
 - **Zero-Driver Lean Edition (Temperature & Sensor Stack Removed)**: Completely removed all CPU/GPU/SSD temperature telemetry, temperature alert rules, temperature UI readouts across Taskbar/Pill/GameHUD/Dashboard, the `SensorsGrid` hardware sensor table, and the `LibreHardwareMonitorLib` / `PawnIO` kernel driver dependency.

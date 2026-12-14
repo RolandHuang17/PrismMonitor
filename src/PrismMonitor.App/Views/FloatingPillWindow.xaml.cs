@@ -94,16 +94,19 @@ public partial class FloatingPillWindow : Window
         ProxyDownText.Text = $"↓{Formatters.FormatSpeedCompact(snap.Network.ProxyDownBps)}";
         ProxyUpText.Text = $"↑{Formatters.FormatSpeedCompact(snap.Network.ProxyUpBps)}";
 
+        DotPillDirect.Opacity = (snap.Network.DirectDownBps + snap.Network.DirectUpBps) > 512 ? 1.0 : 0.4;
+        DotPillProxy.Opacity = (snap.Network.ProxyDownBps + snap.Network.ProxyUpBps) > 512 ? 1.0 : 0.4;
+
         CpuText.Text = Formatters.FormatPercent(snap.Hardware.CpuUsagePercent);
-        CpuText.Foreground = MetricColors.GetLoadBrush(snap.Hardware.CpuUsagePercent, 70, 90, "CpuBrush");
+        CpuText.Foreground = MetricColors.GetLoadBrush(snap.Hardware.CpuUsagePercent, 70, 90, "TextPrimaryBrush");
 
         var dGpu = snap.Hardware.Gpus.FirstOrDefault(g => g.IsDedicated) ?? snap.Hardware.Gpus.FirstOrDefault();
         double gpuPct = dGpu?.UsagePercent ?? 0;
         GpuText.Text = dGpu != null ? Formatters.FormatPercent(gpuPct) : "--%";
-        GpuText.Foreground = MetricColors.GetLoadBrush(gpuPct, 80, 95, "GpuBrush");
+        GpuText.Foreground = MetricColors.GetLoadBrush(gpuPct, 80, 95, "TextPrimaryBrush");
 
         RamText.Text = Formatters.FormatPercent(snap.Hardware.RamUsagePercent);
-        RamText.Foreground = MetricColors.GetLoadBrush(snap.Hardware.RamUsagePercent, 75, 90, "RamBrush");
+        RamText.Foreground = MetricColors.GetLoadBrush(snap.Hardware.RamUsagePercent, 75, 90, "TextPrimaryBrush");
 
         if (snap.Fps.IsActive && snap.Fps.CurrentFps > 0)
         {

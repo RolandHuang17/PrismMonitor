@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
@@ -8,8 +6,9 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
 using System.Windows;
-using System.Windows.Forms;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using PrismMonitor.App.Services;
 using PrismMonitor.App.Views;
@@ -17,6 +16,7 @@ using PrismMonitor.Core.Models;
 using PrismMonitor.Core.Services;
 using PrismMonitor.Core.Utils;
 using PrismMonitor.Telemetry;
+using PrismMonitor.Telemetry.Processes;
 using Application = System.Windows.Application;
 
 namespace PrismMonitor.App;
@@ -40,8 +40,8 @@ public partial class App : Application
     private TaskbarEmbedder? _taskbarEmbedder;
     private DashboardFlyoutWindow? _dashboardWindow;
     private GameHudWindow? _gameHudWindow;
-    private NotifyIcon? _trayIcon;
-    private Icon? _generatedTrayIcon;
+    private TrayMenuWindow? _trayMenuWindow;
+    private NativeTrayIconService? _trayIcon;
     private HwndSource? _hotkeySource;
     private CancellationTokenSource? _ipcCts;
 
@@ -56,9 +56,6 @@ public partial class App : Application
 
     [DllImport("user32.dll")]
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-
-    [DllImport("user32.dll")]
-    private static extern bool DestroyIcon(IntPtr hIcon);
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -86,6 +83,14 @@ public partial class App : Application
         {
             AttachConsole(-1);
             int code = await RunSelfTestAsync();
+            Shutdown(code);
+            return;
+        }
+
+        int previewIdx = Array.FindIndex(e.Args, a => a.Equals("--preview", StringComparison.OrdinalIgnoreCase));
+        if (previewIdx >= 0 && previewIdx + 1 < e.Args.Length)
+        {
+            int code = RenderPreviewScreenshots(e.Args[previewIdx + 1]);
             Shutdown(code);
             return;
         }
@@ -124,6 +129,14 @@ public partial class App : Application
         _taskbarWindow = new TaskbarWidgetWindow(_settings, OpenDashboardFromTaskbar, SaveSettings, ApplyDisplaySettings, QuitApp);
         _taskbarEmbedder = new TaskbarEmbedder(_taskbarWindow, () => _taskbarWindow.DesiredWidthDip);
         _gameHudWindow = new GameHudWindow(_settings, SaveSettings);
+        _trayMenuWindow = new TrayMenuWindow(
+            _settings,
+            OpenDashboardFromPill,
+            SaveSettings,
+            ApplyDisplaySettings,
+            ToggleTheme,
+            TriggerMemoryCleanFromTray,
+            QuitApp);
 
         SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
 
@@ -371,6 +384,226 @@ public partial class App : Application
         }
     }
 
+    private int RenderPreviewScreenshots(string outputDir)
+    {
+        string tempLedger = Path.Combine(Path.GetTempPath(), $"prism_preview_ledger_{Guid.NewGuid():N}.json");
+        try
+        {
+            Directory.CreateDirectory(outputDir);
+            ApplyThemeDictionary(AppThemeMode.DarkGlass);
+
+            var cfg = new AppSettings
+            {
+                Theme = AppThemeMode.DarkGlass,
+                ShowFloatingPill = true,
+                ShowTaskbarWidget = true,
+                TaskbarStyle = TaskbarVisualStyle.ModernBars,
+                ShowGameHud = true
+            };
+
+            using var ledger = new TrafficLedgerStore(tempLedger);
+            var now = DateTime.Now;
+            for (int d = 6; d >= 0; d--)
+            {
+                long dirB = (400L + d * 110) * 1024 * 1024;
+                long prxB = (250L + (6 - d) * 140) * 1024 * 1024;
+                ledger.RecordDeltas(now.AddDays(-d), dirB / 6, dirB, prxB / 8, prxB, new[]
+                {
+                    ("chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe", 50_000_000L, 420_000_000L, 35_000_000L, 680_000_000L, "🇯🇵 Japan | 08"),
+                    ("Code", @"C:\VSCode\Code.exe", 12_000_000L, 95_000_000L, 8_000_000L, 140_000_000L, "🇭🇰 Hong Kong | 02"),
+                    ("steam", @"C:\Steam\steam.exe", 20_000_000L, 510_000_000L, 0L, 0L, string.Empty)
+                });
+            }
+
+            var alerts = new AlertMonitorService();
+            var snap = BuildMockPreviewSnapshot(now);
+            var adapterList = new[] { "WLAN", "以太网" };
+
+            var tb = new TaskbarWidgetWindow(cfg, () => { }, () => { }, () => { }, () => { });
+            RenderElementToPng(tb, tb.DesiredWidthDip, 44, Path.Combine(outputDir, "taskbar.png"), () =>
+            {
+                tb.SyncTaskbarContrast();
+                tb.ApplyColumnVisibility();
+                tb.UpdateSnapshot(snap);
+            }, new SolidColorBrush(System.Windows.Media.Color.FromRgb(28, 30, 36)));
+
+            var pill = new FloatingPillWindow(cfg, () => { }, () => { }, () => { }, () => { });
+            RenderElementToPng(pill, 460, 46, Path.Combine(outputDir, "pill.png"), () =>
+            {
+                pill.ApplyOverlayFlags();
+                pill.UpdateSnapshot(snap);
+            }, new SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 20, 30)));
+
+            var tray = new TrayMenuWindow(cfg, () => { }, () => { }, () => { }, () => { }, () => { }, () => { });
+            RenderElementToPng(tray, 264, 415, Path.Combine(outputDir, "tray_menu.png"), () =>
+            {
+                tray.SyncFromSettings(snap);
+            });
+
+            var dash = new DashboardFlyoutWindow(
+                cfg,
+                ledger,
+                alerts,
+                () => adapterList,
+                _ => Task.FromResult(true),
+                _ => Task.FromResult(1),
+                () => Task.FromResult<(int?, int?, string)>((32, 84, "🇯🇵 Japan | 08")),
+                () => Task.FromResult(new MemoryCleanResult(18, 8_500_000_000, 7_800_000_000, 700_000_000)),
+                () => false,
+                _ => { },
+                () => { },
+                () => { },
+                () => { },
+                _ => { });
+
+            RenderElementToPng(dash, 880, 630, Path.Combine(outputDir, "dashboard_overview.png"), () =>
+            {
+                dash.SyncSettingsUi();
+                dash.SelectTabForPreview(0);
+                dash.UpdateSnapshot(snap);
+            });
+            RenderElementToPng(dash, 880, 630, Path.Combine(outputDir, "dashboard_network.png"), () =>
+            {
+                dash.SelectTabForPreview(1);
+                dash.UpdateSnapshot(snap);
+            });
+            RenderElementToPng(dash, 880, 630, Path.Combine(outputDir, "dashboard_settings.png"), () =>
+            {
+                dash.SelectTabForPreview(3);
+                dash.UpdateSnapshot(snap);
+            });
+
+            tb.Close();
+            pill.Close();
+            tray.Close();
+            dash.Close();
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            LogCrash("RenderPreviewScreenshots", ex);
+            return 1;
+        }
+        finally
+        {
+            try { if (File.Exists(tempLedger)) File.Delete(tempLedger); } catch { }
+        }
+    }
+
+    private static void RenderElementToPng(Window win, double width, double height, string path, Action prepare, Brush? backdrop = null)
+    {
+        win.WindowStartupLocation = WindowStartupLocation.Manual;
+        win.Left = -10000;
+        win.Top = -10000;
+        win.ShowActivated = false;
+        win.Show();
+        prepare();
+        win.UpdateLayout();
+
+        double actualW = win.ActualWidth > 10 ? win.ActualWidth : width;
+        double actualH = win.ActualHeight > 10 ? win.ActualHeight : height;
+        var root = win.Content as FrameworkElement;
+        if (root == null) return;
+
+        const double scale = 1.5;
+        int pxW = (int)Math.Ceiling(actualW * scale);
+        int pxH = (int)Math.Ceiling(actualH * scale);
+
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            if (backdrop != null)
+                dc.DrawRectangle(backdrop, null, new Rect(0, 0, actualW, actualH));
+            var vb = new VisualBrush(root) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top };
+            dc.DrawRectangle(vb, null, new Rect(0, 0, actualW, actualH));
+        }
+
+        var rtb = new RenderTargetBitmap(pxW, pxH, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        rtb.Render(dv);
+
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(rtb));
+        using var fs = File.Open(path, FileMode.Create);
+        enc.Save(fs);
+    }
+
+    private static TelemetrySnapshot BuildMockPreviewSnapshot(DateTime now)
+    {
+        return new TelemetrySnapshot
+        {
+            Timestamp = now,
+            Network = new NetworkSummary
+            {
+                DirectDownBps = 1_450_000,
+                DirectUpBps = 185_000,
+                ProxyDownBps = 8_620_000,
+                ProxyUpBps = 420_000,
+                TotalDownBps = 10_070_000,
+                TotalUpBps = 605_000,
+                SessionDirectDownBytes = 328_000_000,
+                SessionDirectUpBytes = 42_000_000,
+                SessionProxyDownBytes = 1_180_000_000,
+                SessionProxyUpBytes = 94_000_000,
+                TodayDirectBytes = 1_240_000_000,
+                TodayProxyBytes = 2_480_000_000,
+                MihomoConnected = true,
+                MihomoVersion = "v1.19.33",
+                IsTunModeActive = true,
+                EtwNetworkAvailable = true,
+                ActiveAdapterName = "WLAN",
+                DirectPingMs = 28,
+                ProxyPingMs = 76,
+                ProxyPingNode = "🇯🇵 Japan | 08"
+            },
+            Hardware = new HardwareSummary
+            {
+                CpuName = "AMD Ryzen 7 6800H with Radeon Graphics",
+                CpuUsagePercent = 28.4,
+                PerCoreCpuPercent = new double[] { 42, 18, 65, 22, 31, 14, 78, 19, 12, 24, 38, 16, 29, 11, 44, 15 },
+                RamUsedBytes = 8_920_000_000,
+                RamTotalBytes = 16_384_000_000,
+                TotalDiskReadBps = 14_200_000,
+                TotalDiskWriteBps = 3_800_000,
+                Battery = new BatterySummary { HasBattery = true, ChargePercent = 82, IsPluggedIn = true, IsCharging = false, HealthPercent = 84.5 },
+                Gpus = new[]
+                {
+                    new GpuSummary { Name = "NVIDIA GeForce RTX 3060 Laptop GPU", IsDedicated = true, UsagePercent = 42, VramUsedBytes = 2_350_000_000, VramTotalBytes = 6_442_450_944, PowerW = 48.2, ClockMhz = 1425 },
+                    new GpuSummary { Name = "AMD Radeon(TM) Graphics", IsDedicated = false, UsagePercent = 8 }
+                },
+                IsElevated = true
+            },
+            Fps = new FpsSummary
+            {
+                CurrentFps = 144,
+                OnePercentLowFps = 118,
+                ZeroPointOnePercentLowFps = 96,
+                FrameTimeMs = 6.9,
+                ForegroundProcessName = "Cyberpunk2077",
+                IsActive = true,
+                IsEtwAvailable = true
+            },
+            History = new TelemetryHistory
+            {
+                DirectDownSeries = new double[] { 400_000, 620_000, 510_000, 900_000, 1_100_000, 840_000, 1_300_000, 1_650_000, 1_200_000, 980_000, 1_420_000, 1_450_000 },
+                ProxyDownSeries = new double[] { 2_100_000, 3_400_000, 4_800_000, 6_200_000, 5_100_000, 7_400_000, 6_800_000, 9_200_000, 8_100_000, 7_900_000, 8_400_000, 8_620_000 },
+                CpuSeries = new double[] { 18, 22, 26, 35, 31, 24, 29, 41, 34, 27, 25, 28.4 },
+                GpuSeries = new double[] { 20, 28, 34, 48, 42, 36, 39, 52, 46, 40, 44, 42 }
+            },
+            Processes = new[]
+            {
+                new ProcessTelemetry { Pid = 1024, Name = "chrome", CpuPercent = 11.4, WorkingSetBytes = 1_420_000_000, PrivateBytes = 1_180_000_000, GpuPercent = 8.2, GpuDedicatedBytes = 380_000_000, GpuEngineSummary = "3D", DiskReadBps = 2_100_000, DiskWriteBps = 620_000, DirectDownBps = 420_000, DirectUpBps = 48_000, ProxyDownBps = 6_820_000, ProxyUpBps = 310_000, SessionDirectBytes = 190_000_000, SessionProxyBytes = 890_000_000, TopProxyNode = "🇯🇵 Japan | 08", ActiveProxyConnCount = 12 },
+                new ProcessTelemetry { Pid = 2048, Name = "Code", CpuPercent = 6.8, WorkingSetBytes = 940_000_000, PrivateBytes = 820_000_000, GpuPercent = 3.1, GpuDedicatedBytes = 160_000_000, GpuEngineSummary = "Copy", DiskReadBps = 4_800_000, DiskWriteBps = 1_200_000, DirectDownBps = 120_000, DirectUpBps = 18_000, ProxyDownBps = 1_420_000, ProxyUpBps = 90_000, SessionDirectBytes = 42_000_000, SessionProxyBytes = 210_000_000, TopProxyNode = "🇭🇰 Hong Kong | 02", ActiveProxyConnCount = 4 },
+                new ProcessTelemetry { Pid = 3096, Name = "steam", CpuPercent = 3.2, WorkingSetBytes = 510_000_000, PrivateBytes = 440_000_000, GpuPercent = 1.4, GpuDedicatedBytes = 90_000_000, GpuEngineSummary = "3D", DiskReadBps = 6_400_000, DiskWriteBps = 1_900_000, DirectDownBps = 880_000, DirectUpBps = 110_000, SessionDirectBytes = 96_000_000, TopProxyNode = "DIRECT" }
+            },
+            ActiveProxyConnections = new[]
+            {
+                new ProxyConnectionRecord { Id = "c1", ProcessName = "chrome.exe", Host = "github.com", DestinationPort = "443", Rule = "DomainSuffix", RulePayload = "github.com", RouteKind = TrafficRouteKind.Proxy, EffectiveNode = "🇯🇵 Japan | 08", DownBps = 5_200_000, UpBps = 210_000, TotalDownloadBytes = 420_000_000 },
+                new ProxyConnectionRecord { Id = "c2", ProcessName = "Code.exe", Host = "api.github.com", DestinationPort = "443", Rule = "DomainSuffix", RulePayload = "github.com", RouteKind = TrafficRouteKind.Proxy, EffectiveNode = "🇭🇰 Hong Kong | 02", DownBps = 1_420_000, UpBps = 90_000, TotalDownloadBytes = 112_000_000 },
+                new ProxyConnectionRecord { Id = "c3", ProcessName = "steam.exe", Host = "cdn.akamai.steamstatic.com", DestinationPort = "443", Rule = "GeoIP", RulePayload = "CN", RouteKind = TrafficRouteKind.Direct, EffectiveNode = "DIRECT", DownBps = 880_000, UpBps = 110_000, TotalDownloadBytes = 96_000_000 }
+            }
+        };
+    }
+
     private void OnSnapshotUpdated(TelemetrySnapshot snap)
     {
         var alerts = _alertMonitor.Evaluate(snap, _settings, DateTime.UtcNow);
@@ -384,12 +617,21 @@ public partial class App : Application
                 _gameHudWindow.UpdateSnapshot(snap);
             if (_dashboardWindow?.IsVisible == true)
                 _dashboardWindow.UpdateSnapshot(snap);
+            if (_trayMenuWindow?.IsVisible == true)
+                _trayMenuWindow.UpdateTelemetryReadout(snap);
 
-            if (_trayIcon != null && alerts.Count > 0)
+            if (_trayIcon != null)
             {
-                var first = alerts[0];
-                var icon = first.Severity == AlertSeverity.Critical ? ToolTipIcon.Warning : ToolTipIcon.Info;
-                _trayIcon.ShowBalloonTip(3500, $"PrismMonitor · {first.Title}", first.Message, icon);
+                _trayIcon.UpdateTooltip(
+                    $"PrismMonitor {AppVersionInfo.DisplayVersion}\n" +
+                    $"直连 ↓{Formatters.FormatSpeedCompact(snap.Network.DirectDownBps)}  梯子 ↓{Formatters.FormatSpeedCompact(snap.Network.ProxyDownBps)}\n" +
+                    $"CPU {snap.Hardware.CpuUsagePercent:0}%  RAM {snap.Hardware.RamUsagePercent:0}%");
+
+                if (alerts.Count > 0)
+                {
+                    var first = alerts[0];
+                    _trayIcon.ShowNotification($"PrismMonitor · {first.Title}", first.Message, first.Severity == AlertSeverity.Critical);
+                }
             }
         });
     }
@@ -532,131 +774,22 @@ public partial class App : Application
         _dashboardWindow.ShowNearAnchor(left, top);
     }
 
-    private void SetupTrayIcon()
+    private async void TriggerMemoryCleanFromTray()
     {
-        _generatedTrayIcon = CreatePrismIcon();
-        _trayIcon = new NotifyIcon
-        {
-            Icon = _generatedTrayIcon,
-            Text = $"PrismMonitor {AppVersionInfo.DisplayVersion} - 系统与代理分流监控",
-            Visible = true
-        };
-
-        var menu = new ContextMenuStrip();
-        menu.Items.Add("打开详情仪表盘", null, (_, _) => OpenDashboardFromPill());
-        menu.Items.Add(new ToolStripSeparator());
-
-        var togglePill = new ToolStripMenuItem("显示桌面悬浮胶囊") { Checked = _settings.ShowFloatingPill, CheckOnClick = true };
-        togglePill.CheckedChanged += (_, _) =>
-        {
-            _settings.ShowFloatingPill = togglePill.Checked;
-            SaveSettings();
-            ApplyDisplaySettings();
-        };
-
-        var toggleTaskbar = new ToolStripMenuItem("显示任务栏嵌入监控") { Checked = _settings.ShowTaskbarWidget, CheckOnClick = true };
-        toggleTaskbar.CheckedChanged += (_, _) =>
-        {
-            _settings.ShowTaskbarWidget = toggleTaskbar.Checked;
-            SaveSettings();
-            ApplyDisplaySettings();
-        };
-
-        var toggleHud = new ToolStripMenuItem("游戏内点击穿透 HUD (Alt+F12)") { Checked = _settings.ShowGameHud, CheckOnClick = true };
-        toggleHud.CheckedChanged += (_, _) =>
-        {
-            _settings.ShowGameHud = toggleHud.Checked;
-            SaveSettings();
-            ApplyDisplaySettings();
-        };
-
-        var toggleClickThrough = new ToolStripMenuItem("关闭胶囊鼠标穿透") { Visible = _settings.PillClickThrough };
-        toggleClickThrough.Click += (_, _) =>
-        {
-            _settings.PillClickThrough = false;
-            SaveSettings();
-            ApplyDisplaySettings();
-        };
-
-        menu.Opening += (_, _) =>
-        {
-            togglePill.Checked = _settings.ShowFloatingPill;
-            toggleTaskbar.Checked = _settings.ShowTaskbarWidget;
-            toggleHud.Checked = _settings.ShowGameHud;
-            toggleClickThrough.Visible = _settings.PillClickThrough;
-        };
-
-        menu.Items.Add(togglePill);
-        menu.Items.Add(toggleTaskbar);
-        menu.Items.Add(toggleHud);
-        menu.Items.Add(toggleClickThrough);
-        menu.Items.Add("切换主题皮肤", null, (_, _) => ToggleTheme());
-        menu.Items.Add("一键清理闲置内存", null, async (_, _) =>
-        {
-            var res = await _hub.CleanBackgroundMemoryAsync();
-            _trayIcon?.ShowBalloonTip(2500, "PrismMonitor 内存清理",
-                $"已清理 {res.TrimmedCount} 个后台进程，释放 {Formatters.FormatBytes(res.FreedBytes)}",
-                ToolTipIcon.Info);
-        });
-
-        if (!StartupTaskService.IsElevated())
-        {
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("以管理员身份重启（解锁完整 ETW 监控）", null, (_, _) => StartupTaskService.RelaunchAsAdmin());
-        }
-
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("退出 PrismMonitor", null, (_, _) => QuitApp());
-
-        _trayIcon.ContextMenuStrip = menu;
-        _trayIcon.MouseClick += (_, e) =>
-        {
-            if (e.Button == MouseButtons.Left) OpenDashboardFromPill();
-        };
+        var res = await _hub.CleanBackgroundMemoryAsync();
+        _trayIcon?.ShowNotification(
+            "PrismMonitor 内存清理",
+            $"已清理 {res.TrimmedCount} 个后台进程，释放 {Formatters.FormatBytes(res.FreedBytes)}");
     }
 
-    private static Icon CreatePrismIcon()
+    private void SetupTrayIcon()
     {
-        using var bmp = new Bitmap(32, 32);
-        using var g = Graphics.FromImage(bmp);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Color.Transparent);
-
-        using var bgBrush = new LinearGradientBrush(
-            new Rectangle(2, 2, 28, 28),
-            Color.FromArgb(56, 189, 248),
-            Color.FromArgb(168, 85, 247),
-            45f);
-
-        var pts = new[]
+        _trayIcon = new NativeTrayIconService($"PrismMonitor {AppVersionInfo.DisplayVersion} - 系统与代理分流监控");
+        _trayIcon.LeftClick += () => Dispatcher.BeginInvoke(OpenDashboardFromPill);
+        _trayIcon.RightClick += (x, y) => Dispatcher.BeginInvoke(() =>
         {
-            new System.Drawing.Point(16, 2),
-            new System.Drawing.Point(30, 16),
-            new System.Drawing.Point(16, 30),
-            new System.Drawing.Point(2, 16)
-        };
-        g.FillPolygon(bgBrush, pts);
-
-        using var innerPen = new Pen(Color.White, 2.2f);
-        g.DrawLines(innerPen, new[]
-        {
-            new System.Drawing.Point(9, 17),
-            new System.Drawing.Point(13, 17),
-            new System.Drawing.Point(15, 11),
-            new System.Drawing.Point(18, 21),
-            new System.Drawing.Point(20, 15),
-            new System.Drawing.Point(23, 15)
+            _trayMenuWindow?.ShowAtScreenPoint(x, y, _hub.LatestSnapshot);
         });
-
-        IntPtr hIcon = bmp.GetHicon();
-        try
-        {
-            return (Icon)Icon.FromHandle(hIcon).Clone();
-        }
-        finally
-        {
-            DestroyIcon(hIcon);
-        }
     }
 
     private void QuitApp()
@@ -670,12 +803,9 @@ public partial class App : Application
             _hotkeySource.Dispose();
             _hotkeySource = null;
         }
-        if (_trayIcon != null)
-        {
-            _trayIcon.Visible = false;
-            _trayIcon.Dispose();
-        }
-        _generatedTrayIcon?.Dispose();
+        _trayIcon?.Dispose();
+        _trayIcon = null;
+        _trayMenuWindow?.Close();
         _taskbarEmbedder?.Dispose();
         _hub?.Dispose();
         try { _singleInstanceMutex?.ReleaseMutex(); } catch { }

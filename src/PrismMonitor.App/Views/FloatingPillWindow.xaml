@@ -19,9 +19,9 @@
         <Border x:Name="PillHandleBorder"
                 Visibility="Collapsed"
                 Width="72"
-                Height="7"
+                Height="6"
                 Margin="4"
-                CornerRadius="3.5"
+                CornerRadius="3"
                 Background="{DynamicResource DirectBrush}"
                 Opacity="0.88"
                 Cursor="Hand"
@@ -33,23 +33,29 @@
 
         <Border x:Name="PillBorder"
                 Margin="4"
-                Padding="12,5"
-                CornerRadius="16"
+                Padding="12,6"
+                CornerRadius="17"
                 Background="{DynamicResource PillBgBrush}"
                 BorderBrush="{DynamicResource CardBorderBrush}"
                 BorderThickness="1">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.35" Color="#000000" />
+                <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.42" Color="#000000" />
             </Border.Effect>
 
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <!-- Brand dot -->
-                <Ellipse Width="7" Height="7" Fill="{DynamicResource DirectBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <!-- Vector Prism Mini Emblem -->
+                <Grid Width="13" Height="13" Margin="0,0,9,0" VerticalAlignment="Center">
+                    <Path Data="M 6.5,0.5 L 12,7.2 L 6.5,6.5 Z" Fill="#A78BFA" />
+                    <Path Data="M 6.5,0.5 L 6.5,6.5 L 1,7.2 Z" Fill="#38BDF8" />
+                    <Path Data="M 1,7.2 L 6.5,6.5 L 6.5,12.5 Z" Fill="#0284C7" />
+                    <Path Data="M 6.5,6.5 L 12,7.2 L 6.5,12.5 Z" Fill="#6D28D9" />
+                </Grid>
 
                 <!-- Direct Traffic -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="普通直连下行 / 上行">
-                    <TextBlock x:Name="LblDirect" Text="直连" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" />
-                    <TextBlock x:Name="DirectDownText" Text="↓0B" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource DirectBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+                    <Ellipse x:Name="DotPillDirect" Width="5.5" Height="5.5" Fill="{DynamicResource DirectBrush}" Margin="0,0,5,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="LblDirect" Text="直连" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" />
+                    <TextBlock x:Name="DirectDownText" Text="↓0B" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
                     <TextBlock x:Name="DirectUpText" Text="↑0B" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="4,0,0,0" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
                 </StackPanel>
 
@@ -57,8 +63,9 @@
 
                 <!-- Proxy Traffic -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="梯子代理下行 / 上行 (Clash Verge)">
-                    <TextBlock x:Name="LblProxy" Text="梯子" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" />
-                    <TextBlock x:Name="ProxyDownText" Text="↓0B" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ProxyBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+                    <Ellipse x:Name="DotPillProxy" Width="5.5" Height="5.5" Fill="{DynamicResource ProxyBrush}" Margin="0,0,5,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="LblProxy" Text="梯子" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" />
+                    <TextBlock x:Name="ProxyDownText" Text="↓0B" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
                     <TextBlock x:Name="ProxyUpText" Text="↑0B" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="4,0,0,0" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
                 </StackPanel>
 
@@ -66,42 +73,42 @@
 
                 <!-- CPU -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="CPU 占用">
-                    <TextBlock x:Name="LblCpu" Text="CPU" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" />
-                    <TextBlock x:Name="CpuText" Text="0%" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource CpuBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="LblCpu" Text="CPU" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" />
+                    <TextBlock x:Name="CpuText" Text="0%" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
                 </StackPanel>
 
                 <Border Width="1" Height="14" Background="{DynamicResource DividerBrush}" Margin="9,0" />
 
                 <!-- GPU -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="独显 GPU 占用">
-                    <TextBlock x:Name="LblGpu" Text="GPU" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" />
-                    <TextBlock x:Name="GpuText" Text="0%" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource GpuBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="LblGpu" Text="GPU" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" />
+                    <TextBlock x:Name="GpuText" Text="0%" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
                 </StackPanel>
 
                 <Border x:Name="SepRam" Width="1" Height="14" Background="{DynamicResource DividerBrush}" Margin="9,0" />
 
                 <!-- RAM -->
                 <StackPanel x:Name="RamPanel" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="内存占用">
-                    <TextBlock Text="RAM" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" />
-                    <TextBlock x:Name="RamText" Text="0%" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource RamBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+                    <TextBlock Text="RAM" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" />
+                    <TextBlock x:Name="RamText" Text="0%" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
                 </StackPanel>
 
-                <!-- FPS badge (shown dynamically or muted when idle) -->
+                <!-- FPS badge (shown dynamically when 3D rendering active) -->
                 <StackPanel x:Name="FpsPanel" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
                     <Border Width="1" Height="14" Background="{DynamicResource DividerBrush}" Margin="9,0" />
-                    <TextBlock x:Name="FpsText" Text="-- FPS" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource FpsBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="FpsText" Text="-- FPS" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource FpsBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
                 </StackPanel>
 
                 <!-- Expand Button -->
                 <Button x:Name="ExpandButton"
                         Click="ExpandButton_Click"
                         Margin="8,0,0,0"
-                        Padding="5,2"
+                        Padding="5,3"
                         Background="Transparent"
                         BorderThickness="0"
                         Cursor="Hand"
                         ToolTip="展开详情仪表盘">
-                    <TextBlock Text="▾" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                 </Button>
             </StackPanel>
         </Border>

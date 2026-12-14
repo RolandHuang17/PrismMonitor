@@ -151,6 +151,12 @@ public partial class DashboardFlyoutWindow : Window
             ModeGroupPid.IsChecked = !_settings.GroupProcessesByApp;
 
             CmbTaskbarAlign.SelectedIndex = _settings.TaskbarAlignment == TaskbarAlignmentMode.TaskbarLeft ? 1 : 0;
+            CmbTaskbarStyle.SelectedIndex = _settings.TaskbarStyle switch
+            {
+                TaskbarVisualStyle.CompactMinimal => 1,
+                TaskbarVisualStyle.NetFocus => 2,
+                _ => 0
+            };
             SyncNetworkAdapterCombo();
             CmbRefreshRate.SelectedIndex = _settings.RefreshIntervalMs switch
             {
@@ -176,7 +182,19 @@ public partial class DashboardFlyoutWindow : Window
 
     private void UpdatePinButtonUi()
     {
-        PinButton.Content = _settings.DashboardPinned ? "📌 已置顶" : "📌 自动收起";
+        PinGlyph.Text = _settings.DashboardPinned ? "\uE840" : "\uE718";
+        PinLabel.Text = _settings.DashboardPinned ? "已置顶" : "自动收起";
+    }
+
+    public void SelectTabForPreview(int tabIndex)
+    {
+        switch (tabIndex)
+        {
+            case 1: TabNetwork.IsChecked = true; break;
+            case 2: TabCompute.IsChecked = true; break;
+            case 3: TabHardware.IsChecked = true; break;
+            default: TabOverview.IsChecked = true; break;
+        }
     }
 
     public void ShowNearAnchor(double? anchorLeftDip = null, double? anchorTopDip = null)
@@ -209,10 +227,14 @@ public partial class DashboardFlyoutWindow : Window
         {
             string mode = snap.Network.IsTunModeActive ? "TUN 模式" : "系统代理";
             ClashBadgeText.Text = $"Clash Verge 已连接 · {snap.Network.MihomoVersion} · {mode}";
+            if (System.Windows.Application.Current?.TryFindResource("CpuBrush") is System.Windows.Media.Brush okBr)
+                ClashStatusDot.Fill = okBr;
         }
         else
         {
             ClashBadgeText.Text = "Clash Verge 未连接（仅常规网卡）";
+            if (System.Windows.Application.Current?.TryFindResource("TextMutedBrush") is System.Windows.Media.Brush mutBr)
+                ClashStatusDot.Fill = mutBr;
         }
 
         if (PanelOverview.Visibility == Visibility.Visible) UpdateOverview(snap);
@@ -841,6 +863,17 @@ public partial class DashboardFlyoutWindow : Window
     private void BtnResetTbOffset_Click(object sender, RoutedEventArgs e)
     {
         SldTaskbarOffset.Value = 0;
+    }
+
+    private void CmbTaskbarStyle_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_initialized || _loadingSettingsUi) return;
+        if (CmbTaskbarStyle.SelectedItem is ComboBoxItem item && item.Tag is string tag && Enum.TryParse<TaskbarVisualStyle>(tag, out var style))
+        {
+            _settings.TaskbarStyle = style;
+            _saveSettings();
+            _applySettings();
+        }
     }
 
     private void CmbTaskbarAlign_SelectionChanged(object sender, SelectionChangedEventArgs e)

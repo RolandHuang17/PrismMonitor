@@ -4,7 +4,7 @@ A lightweight, zero-driver native **Windows 11** system & proxy traffic monitor 
 
 ---
 
-## Features (v1.7.0)
+## Features (v1.8.0)
 
 - **Per-Process Network Split (Direct vs. Proxy), Node Analytics & Live Connection Control**
   - Integrates natively with **Clash Verge / Mihomo** (`\\.\pipe\verge-mihomo-*`) + Windows `GetExtendedTcpTable`/`GetExtendedUdpTable` port-to-PID mapping + Windows Kernel ETW (`NetworkTCPIP`).
@@ -22,10 +22,11 @@ A lightweight, zero-driver native **Windows 11** system & proxy traffic monitor 
 - **Disk Throughput, Laptop Battery & Smart Alerts**
   - Real-time system disk read/write throughput (MB/s), laptop battery charge/AC/health telemetry (`GetSystemPowerStatus`), and 3-level load alerts.
   - Smart `AlertMonitorService` with 5-minute cooldown and hysteresis (`>= 3` units below threshold to re-arm) for RAM % and optional daily Proxy quota.
-- **Three Desktop Display Modes & 4+1 Themes (`DarkGlass`, `LightGlass`, `NordFrost`, `CyberMidnight`, `System`)**
-  1. **Floating Desktop Pill**: Compact frosted-glass capsule with edge snapping, screen-edge auto-hide, compact mode, opacity slider, 3-level load alert coloring, position lock, and click-through mode.
-  2. **Windows 11 Taskbar Embedded Bar**: Zero-jitter fixed-grid layout (`308px` width, `SizeToContent="Manual"` + cached physical pixel `SetWindowPos`), customizable visible metrics, horizontal pixel offset slider, light/dark taskbar auto-contrast, 3-level load coloring, multi-monitor `DisplaySettingsChanged` recovery, and fullscreen auto-hide.
-  3. **Bento Dashboard Flyout**: Multi-theme Fluent Glass UI with live Windows `System` theme tracking, keyboard shortcuts (`Ctrl+1..4`, `Ctrl+F`, `Ctrl+P`, `Esc`), version badge, pin/auto-hide toggle, scroll-preserving 1 Hz DataGrids, 60s dual-series sparklines, 7-day stacked bar chart, and streamlined two-column Settings.
+- **Three Desktop Display Modes, Native Fluent Tray & 4+1 Themes (`DarkGlass`, `LightGlass`, `NordFrost`, `CyberMidnight`, `System`)**
+  1. **Native Win32 Tray + WPF Fluent Menu**: Zero-WinForms `Shell_NotifyIconW` tray icon with `Assets\PrismMonitor.ico` (`16..256px`), `TaskbarCreated` auto-recovery, and a custom Fluent Glass `TrayMenuWindow` with live status header, `Segoe Fluent Icons`, and Fluent toggle switches.
+  2. **Floating Desktop Pill**: Compact frosted-glass capsule with vector Prism emblem, glowing Direct/Proxy status dots, edge snapping, screen-edge auto-hide, compact mode, opacity slider, 3-level load alert coloring, position lock, and click-through mode.
+  3. **Windows 11 Taskbar Embedded Bar**: Zero-jitter fixed-grid layout (`322px` in `ModernBars`/`CompactMinimal`, `148px` in `NetFocus`; `SizeToContent="Manual"` + cached physical pixel `SetWindowPos`), 2px CPU/GPU/RAM micro-progress bars, rich Fluent tooltip card, customizable visible metrics, horizontal pixel offset slider, light/dark taskbar auto-contrast, 3-level load coloring, multi-monitor `DisplaySettingsChanged` recovery, and fullscreen auto-hide.
+  4. **Bento Dashboard Flyout**: Multi-theme Fluent Glass UI with recessed segmented navigation dock, Catmull-Rom smooth Bezier sparklines, live Windows `System` theme tracking, keyboard shortcuts (`Ctrl+1..4`, `Ctrl+F`, `Ctrl+P`, `Esc`), version badge, pin/auto-hide toggle, scroll-preserving 1 Hz DataGrids, 7-day stacked bar chart, and streamlined two-column Settings.
 
 ---
 

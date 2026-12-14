@@ -5,9 +5,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <UseWindowsForms>true</UseWindowsForms>
     <PlatformTarget>x64</PlatformTarget>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\PrismMonitor.ico</ApplicationIcon>
     <AssemblyName>PrismMonitor.App</AssemblyName>
     <RootNamespace>PrismMonitor.App</RootNamespace>
     <ServerGarbageCollection>false</ServerGarbageCollection>
@@ -22,6 +22,9 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\PrismMonitor.ico" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\PrismMonitor.Core\PrismMonitor.Core.csproj" />
     <ProjectReference Include="..\PrismMonitor.Telemetry\PrismMonitor.Telemetry.csproj" />

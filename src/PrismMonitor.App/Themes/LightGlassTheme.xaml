@@ -1,28 +1,32 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="SurfaceBgBrush" Color="#EEF4F7FB" />
-    <SolidColorBrush x:Key="PillBgBrush" Color="#EBF6F8FC" />
-    <SolidColorBrush x:Key="CardBgBrush" Color="#CCFFFFFF" />
-    <SolidColorBrush x:Key="CardAltBgBrush" Color="#AAE9EFF7" />
-    <SolidColorBrush x:Key="CardBorderBrush" Color="#260F172A" />
-    <SolidColorBrush x:Key="DividerBrush" Color="#180F172A" />
-    <SolidColorBrush x:Key="HoverBgBrush" Color="#140F172A" />
-    <SolidColorBrush x:Key="SelectedBgBrush" Color="#290284C7" />
+    <SolidColorBrush x:Key="SurfaceBgBrush" Color="#F2F3F6FB" />
+    <SolidColorBrush x:Key="PillBgBrush" Color="#EEF6F9FD" />
+    <SolidColorBrush x:Key="CardBgBrush" Color="#DEFFFFFF" />
+    <SolidColorBrush x:Key="CardAltBgBrush" Color="#BBE9EFF7" />
+    <SolidColorBrush x:Key="SegmentedBgBrush" Color="#CCE2E8F0" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#1E0F172A" />
+    <SolidColorBrush x:Key="CardHighlightBrush" Color="#80FFFFFF" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#140F172A" />
+    <SolidColorBrush x:Key="HoverBgBrush" Color="#120F172A" />
+    <SolidColorBrush x:Key="SelectedBgBrush" Color="#260284C7" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#1D0284C7" />
+    <SolidColorBrush x:Key="ProxySoftBrush" Color="#1D7C3AED" />
 
-    <SolidColorBrush x:Key="GridAltRowBrush" Color="#080F172A" />
-    <SolidColorBrush x:Key="SparklineGridBrush" Color="#1A0F172A" />
-    <SolidColorBrush x:Key="InputBgBrush" Color="#DDFFFFFF" />
-    <SolidColorBrush x:Key="InputBorderBrush" Color="#2E0F172A" />
-    <SolidColorBrush x:Key="PopupBgBrush" Color="#F7FFFFFF" />
+    <SolidColorBrush x:Key="GridAltRowBrush" Color="#060F172A" />
+    <SolidColorBrush x:Key="SparklineGridBrush" Color="#160F172A" />
+    <SolidColorBrush x:Key="InputBgBrush" Color="#E6FFFFFF" />
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#240F172A" />
+    <SolidColorBrush x:Key="PopupBgBrush" Color="#FAF9FBFE" />
     <SolidColorBrush x:Key="ScrollThumbBrush" Color="#4D64748B" />
-    <SolidColorBrush x:Key="TaskbarHoverBgBrush" Color="#180F172A" />
+    <SolidColorBrush x:Key="TaskbarHoverBgBrush" Color="#160F172A" />
 
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#0F172A" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#475569" />
     <SolidColorBrush x:Key="TextMutedBrush" Color="#64748B" />
 
     <SolidColorBrush x:Key="DirectBrush" Color="#0284C7" />
-    <SolidColorBrush x:Key="ProxyBrush" Color="#9333EA" />
+    <SolidColorBrush x:Key="ProxyBrush" Color="#7C3AED" />
     <SolidColorBrush x:Key="CpuBrush" Color="#059669" />
     <SolidColorBrush x:Key="GpuBrush" Color="#E11D48" />
     <SolidColorBrush x:Key="RamBrush" Color="#2563EB" />
