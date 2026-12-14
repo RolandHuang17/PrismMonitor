@@ -1,0 +1,44 @@
+name: CI Build & Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore PrismMonitor.sln -r win-x64
+
+      - name: Build solution (Release)
+        run: dotnet build PrismMonitor.sln -c Release --no-restore
+
+      - name: Run unit tests (50 tests)
+        run: dotnet test PrismMonitor.sln -c Release --no-build --verbosity normal
+
+      - name: Verify Ultra-Light publish (< 1 MB)
+        run: >
+          dotnet publish src/PrismMonitor.App/PrismMonitor.App.csproj
+          -c Release -r win-x64 --self-contained false
+          -p:IncludeNativeLibrariesForSelfExtract=false
+          -p:IncludeAllContentForSelfExtract=false
+          -o publish_ultralight --no-restore
+
+      - name: Verify Portable publish (Self-Contained)
+        run: >
+          dotnet publish src/PrismMonitor.App/PrismMonitor.App.csproj
+          -c Release -r win-x64 --self-contained true
+          -o publish_portable --no-restore

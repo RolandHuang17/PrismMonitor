@@ -1,0 +1,24 @@
+name: Feature Request
+description: Suggest an enhancement, visual theme, or telemetry capability
+title: "[Feature]: "
+labels: [ "enhancement" ]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What workflow or metric would this feature improve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Design / UX
+      description: Keep in mind PrismMonitor's zero-driver, ultra-lightweight, zero-jitter goals.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Reference Projects or Inspiration (Optional)
+      placeholder: e.g. Seen in TrafficMonitor / LiteMonitor / Sniffnet / btop...

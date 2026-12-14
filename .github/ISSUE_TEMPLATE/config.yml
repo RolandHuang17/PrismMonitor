@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Benchmarks & Architecture Notes
+    url: https://github.com/RolandHuang17/PrismMonitor/blob/main/docs/GITHUB_BENCHMARK.md
+    about: Read how PrismMonitor draws inspiration from top open-source monitors.

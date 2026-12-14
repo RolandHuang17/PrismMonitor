@@ -1,0 +1,56 @@
+name: Release Windows Binaries
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore & run unit tests
+        run: |
+          dotnet restore PrismMonitor.sln -r win-x64
+          dotnet test PrismMonitor.sln -c Release --no-restore --verbosity normal
+
+      - name: Publish Ultra-Light (< 1 MB) & Portable builds
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_NAME -and $env:GITHUB_REF_NAME.StartsWith('v')) { $env:GITHUB_REF_NAME } else { 'v2.0.0' }
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+
+          dotnet publish src/PrismMonitor.App/PrismMonitor.App.csproj -c Release -r win-x64 --self-contained false -p:IncludeNativeLibrariesForSelfExtract=false -p:IncludeAllContentForSelfExtract=false -o out_ultralight --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem out_ultralight -Include *.pdb,*.xml -Recurse | Remove-Item -Force
+          Compress-Archive -Path out_ultralight/* -DestinationPath "dist/PrismMonitor-$tag-win-x64-ultralight.zip" -Force
+
+          dotnet publish src/PrismMonitor.App/PrismMonitor.App.csproj -c Release -r win-x64 --self-contained true -o out_portable --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem out_portable -Include *.pdb,*.xml,createdump.exe -Recurse | Remove-Item -Force
+          Compress-Archive -Path out_portable/* -DestinationPath "dist/PrismMonitor-$tag-win-x64-portable.zip" -Force
+
+          Get-FileHash dist/*.zip -Algorithm SHA256 | ForEach-Object {
+            "$($_.Hash.ToLowerInvariant())  $(Split-Path -Leaf $_.Path)"
+          } | Out-File -Encoding ascii dist/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS.txt

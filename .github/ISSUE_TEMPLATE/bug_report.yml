@@ -1,0 +1,48 @@
+name: Bug Report
+description: Report a bug, crash, UI glitch, or telemetry mismatch in PrismMonitor
+title: "[Bug]: "
+labels: [ "bug" ]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Filling out the details below helps us reproduce and fix it quickly.
+  - type: input
+    id: version
+    attributes:
+      label: PrismMonitor Version
+      description: Found in Dashboard -> Settings ("About PrismMonitor") or tray header pill.
+      placeholder: e.g. v2.0.0
+    validations:
+      required: true
+  - type: input
+    id: windows-build
+    attributes:
+      label: Windows 11 Build / GPU
+      placeholder: e.g. Windows 11 24H2 (26100), RTX 3060 + AMD Ryzen 7 6800H
+    validations:
+      required: true
+  - type: dropdown
+    id: proxy-mode
+    attributes:
+      label: Proxy Setup
+      options:
+        - Clash Verge / Mihomo (TUN Mode)
+        - Clash Verge / Mihomo (System Proxy)
+        - Not using Clash / Mihomo
+        - Other proxy client
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: self-test
+    attributes:
+      label: "`--self-test` Output & Logs (Optional)"
+      description: Paste `PrismMonitor.App.exe --self-test` output or `%LOCALAPPDATA%\PrismMonitor\crash.log` (redact sensitive hosts if needed).
+      render: json

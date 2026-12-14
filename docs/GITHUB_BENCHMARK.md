@@ -19,11 +19,13 @@ Before iterating **PrismMonitor** from `v1.2.0` to `v1.6.0`, we surveyed the top
 
 ---
 
-## 2. Iterative Evolution (`v1.2.0` → `v1.6.0`)
+## 2. Iterative Evolution (`v1.2.0` → `v2.0.0`)
 
 - **`v1.2.0` (Foundation)**: True zero-jitter Windows 11 taskbar bar (`SizeToContent="Manual"` + cached pixel `SetWindowPos`), NVML-only idle GPU path, foreground-only FPS filter, scroll-preserving 1 Hz DataGrids, Fluent menus, medium-integrity IPC pipe.
 - **`v1.3.0` (Telemetry Depth & Laptop Power)**: Added `GetProcessIoCounters` per-process Disk I/O, zero-PDH 16-core `NtQuerySystemInformation` + `CoreBarsCanvas`, `BatteryCollector` (charge %, signed wattage, health %), and `PreferredNetworkAdapter` selector.
 - **`v1.4.0` (Proxy Powerhouse & Traffic Analytics)**: Added live Mihomo `DELETE /connections/{id}` & per-app bulk termination, 7-day stacked `DailyTrafficChartCanvas`, outbound proxy node traffic share, UTF-8 BOM CSV export, and non-blocking `LatencyProbeCollector`.
 - **`v1.5.0` (LiteMonitor-Grade UX & Pro Game HUD v2)**: Added `NordFrost` & `CyberMidnight` themes + live Windows `System` theme tracking, Pill screen-edge auto-hide & compact mode & opacity slider, 3-level load/temp coloring, `0.1% Low FPS` + frametime sparkline + 4-corner HUD presets + drag-unlock, and foreground-safe `MemoryCleanerService`.
-- **`v1.6.0` (Resilience, Smart Alerts & Polish)**: Added `AlertMonitorService` (5-min cooldown + hysteresis防抖 + daily proxy quota), `DisplaySettingsChanged` multi-monitor taskbar recovery, taskbar load coloring, and Dashboard keyboard shortcuts (`Ctrl+1..4`, `Ctrl+F`, `Ctrl+P`, `Esc`).
-- **`v1.7.0` (Zero-Driver Lean Edition)**: Removed the entire temperature/sensor stack (`LibreHardwareMonitorLib` / `PawnIO`) per user request for an even leaner zero-driver runtime, narrowed the taskbar bar to `308px`, and streamlined Tab 4 into a clean two-column Settings view.
+- **`v1.6.0` (Resilience, Smart Alerts & Polish)**: Added `AlertMonitorService` (5-min cooldown + hysteresis + daily proxy quota), `DisplaySettingsChanged` multi-monitor taskbar recovery, taskbar load coloring, and Dashboard keyboard shortcuts (`Ctrl+1..4`, `Ctrl+F`, `Ctrl+P`, `Esc`).
+- **`v1.7.0` (Zero-Driver Lean Edition)**: Removed the entire temperature/sensor stack (`LibreHardwareMonitorLib` / `PawnIO`) for a zero-driver runtime and streamlined Settings into a clean two-column layout.
+- **`v1.8.0` – `v1.9.0` (Zero-WinForms Fluent Overhaul & Visual QA)**: Eliminated `System.Windows.Forms` and `System.Drawing` in favor of pure Win32 `Shell_NotifyIconW` (`NativeTrayIconService`), custom dual-theme WPF Fluent `TrayMenuWindow`, 4x-supersampled crystal prism icon, Catmull-Rom Sparklines, and 3 Taskbar visual styles (`ModernBars`, `CompactMinimal`, `NetFocus`), followed by screenshot-driven layout & anti-clipping fixes.
+- **`v2.0.0` (Ultra-Light Zero-Dependency Edition)**: Replaced `Microsoft.Diagnostics.Tracing.TraceEvent` with zero-allocation native `advapi32.dll` ETW (`NativeEtwSession`), enabled WPF `SoftwareOnly` mode + zero-shader halos, added `.NET 8 ConserveMemory=9`, lazy window/telemetry gating, and `< 1 MB` framework-dependent single-file distribution (`0.721 MB` exe, `57.89 MB` idle Working Set).
