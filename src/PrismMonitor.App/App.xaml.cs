@@ -435,7 +435,7 @@ public partial class App : Application
             }, new SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 20, 30)));
 
             var tray = new TrayMenuWindow(cfg, () => { }, () => { }, () => { }, () => { }, () => { }, () => { });
-            RenderElementToPng(tray, 264, 415, Path.Combine(outputDir, "tray_menu.png"), () =>
+            RenderElementToPng(tray, 296, 420, Path.Combine(outputDir, "tray_menu.png"), () =>
             {
                 tray.SyncFromSettings(snap);
             });
@@ -467,10 +467,22 @@ public partial class App : Application
                 dash.SelectTabForPreview(1);
                 dash.UpdateSnapshot(snap);
             });
+            RenderElementToPng(dash, 880, 630, Path.Combine(outputDir, "dashboard_compute.png"), () =>
+            {
+                dash.SelectTabForPreview(2);
+                dash.UpdateSnapshot(snap);
+            });
             RenderElementToPng(dash, 880, 630, Path.Combine(outputDir, "dashboard_settings.png"), () =>
             {
                 dash.SelectTabForPreview(3);
                 dash.UpdateSnapshot(snap);
+            });
+
+            ApplyThemeDictionary(AppThemeMode.LightGlass);
+            RenderElementToPng(tray, 296, 420, Path.Combine(outputDir, "tray_menu_light.png"), () =>
+            {
+                cfg.Theme = AppThemeMode.LightGlass;
+                tray.SyncFromSettings(snap);
             });
 
             tb.Close();
@@ -498,6 +510,14 @@ public partial class App : Application
         win.ShowActivated = false;
         win.Show();
         prepare();
+        win.UpdateLayout();
+
+        // Pump WPF dispatcher once at ContextIdle so DataGrid star columns finish layout pass
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.ContextIdle,
+            new Action(() => frame.Continue = false));
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
         win.UpdateLayout();
 
         double actualW = win.ActualWidth > 10 ? win.ActualWidth : width;

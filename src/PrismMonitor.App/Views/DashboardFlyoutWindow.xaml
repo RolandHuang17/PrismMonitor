@@ -500,7 +500,7 @@
                 <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="4">
                     <DataGrid x:Name="NetProcessGrid" Style="{StaticResource GlassDataGrid}" SelectionChanged="NetProcessGrid_SelectionChanged">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="应用进程" Width="1.35*">
+                            <DataGridTemplateColumn Header="应用进程" Width="1.35*" MinWidth="135">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
@@ -510,10 +510,10 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="普通直连 (↓/↑)" Binding="{Binding DirectSpeedText}" Width="1.1*" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource DirectBrush}" />
-                            <DataGridTextColumn Header="梯子流量 (↓/↑)" Binding="{Binding ProxySpeedText}" Width="1.1*" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource ProxyBrush}" />
-                            <DataGridTextColumn x:Name="ColNetTotal" Header="累计流量 (直连 / 梯子)" Binding="{Binding SessionTotalText}" Width="1.3*" FontFamily="{StaticResource MonoFont}" />
-                            <DataGridTextColumn Header="代理节点 / 出口" Binding="{Binding NodeText}" Width="1.1*" />
+                            <DataGridTextColumn Header="普通直连 (↓/↑)" Binding="{Binding DirectSpeedText}" Width="1.1*" MinWidth="115" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource DirectBrush}" />
+                            <DataGridTextColumn Header="梯子流量 (↓/↑)" Binding="{Binding ProxySpeedText}" Width="1.1*" MinWidth="115" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource ProxyBrush}" />
+                            <DataGridTextColumn x:Name="ColNetTotal" Header="累计流量 (直连 / 梯子)" Binding="{Binding SessionTotalText}" Width="1.3*" MinWidth="145" FontFamily="{StaticResource MonoFont}" />
+                            <DataGridTextColumn Header="代理节点 / 出口" Binding="{Binding NodeText}" Width="1.1*" MinWidth="110" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Border>
@@ -535,11 +535,11 @@
                             </ContextMenu>
                         </DataGrid.ContextMenu>
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="应用" Binding="{Binding ProcessName}" Width="0.9*" />
+                            <DataGridTextColumn Header="应用" Binding="{Binding ProcessName}" Width="0.9*" MinWidth="95" />
                             <DataGridTextColumn Header="分流" Binding="{Binding RouteTag}" Width="54" />
-                            <DataGridTextColumn Header="目标域名 / IP" Binding="{Binding Destination}" Width="1.7*" FontFamily="{StaticResource MonoFont}" />
-                            <DataGridTextColumn Header="命中规则" Binding="{Binding Rule}" Width="1.1*" />
-                            <DataGridTextColumn Header="出口节点" Binding="{Binding Node}" Width="1*" />
+                            <DataGridTextColumn Header="目标域名 / IP" Binding="{Binding Destination}" Width="1.7*" MinWidth="165" FontFamily="{StaticResource MonoFont}" />
+                            <DataGridTextColumn Header="命中规则" Binding="{Binding Rule}" Width="1.1*" MinWidth="105" />
+                            <DataGridTextColumn Header="出口节点" Binding="{Binding Node}" Width="1*" MinWidth="105" />
                             <DataGridTextColumn Header="实时下行" Binding="{Binding DownText}" Width="88" FontFamily="{StaticResource MonoFont}" />
                             <DataGridTextColumn Header="累计" Binding="{Binding TotalText}" Width="78" FontFamily="{StaticResource MonoFont}" />
                         </DataGrid.Columns>
@@ -583,7 +583,7 @@
                             </ContextMenu>
                         </DataGrid.ContextMenu>
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="进程应用" Width="1.6*">
+                            <DataGridTemplateColumn Header="进程应用" Width="1.6*" MinWidth="140">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">

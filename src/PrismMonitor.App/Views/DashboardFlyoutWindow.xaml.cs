@@ -260,8 +260,10 @@ public partial class DashboardFlyoutWindow : Window
 
         long sessDirect = snap.Network.SessionDirectDownBytes + snap.Network.SessionDirectUpBytes;
         long sessProxy = snap.Network.SessionProxyDownBytes + snap.Network.SessionProxyUpBytes;
-        OvNetSession.Text = $"本次: 直{Formatters.FormatBytes(sessDirect)} / 梯{Formatters.FormatBytes(sessProxy)}  ·  今日: 直{Formatters.FormatBytes(snap.Network.TodayDirectBytes)} / 梯{Formatters.FormatBytes(snap.Network.TodayProxyBytes)}";
-        OvNetLatency.Text = FormatLatencySummary(snap.Network);
+        OvNetSession.Text = $"本次 直{Formatters.FormatBytes(sessDirect)} / 梯{Formatters.FormatBytes(sessProxy)} · 今日 直{Formatters.FormatBytes(snap.Network.TodayDirectBytes)} / 梯{Formatters.FormatBytes(snap.Network.TodayProxyBytes)}";
+        string lat = FormatLatencySummary(snap.Network);
+        OvNetLatency.Text = lat;
+        OvNetLatency.Margin = string.IsNullOrEmpty(lat) ? new Thickness(0) : new Thickness(8, 0, 0, 0);
 
         // CPU
         OvCpuName.Text = string.IsNullOrEmpty(snap.Hardware.CpuName) ? "Processor" : snap.Hardware.CpuName;
@@ -352,13 +354,13 @@ public partial class DashboardFlyoutWindow : Window
             .Where(p => p.TotalNetBps > 1 || p.SessionDirectBytes + p.SessionProxyBytes > 0)
             .OrderByDescending(p => p.TotalNetBps)
             .ThenByDescending(p => p.SessionDirectBytes + p.SessionProxyBytes)
-            .Take(3)
+            .Take(2)
             .Select(p => $"{p.Name} (直{Formatters.FormatSpeedCompact(p.DirectDownBps + p.DirectUpBps)} / 梯{Formatters.FormatSpeedCompact(p.ProxyDownBps + p.ProxyUpBps)})");
         OvTopNetProcs.Text = topNet.Any() ? string.Join("  ·  ", topNet) : "暂无活跃流量进程";
 
         var topRes = ProcessAggregator.AggregateByApp(snap.Processes)
             .OrderByDescending(p => p.CpuPercent + p.GpuPercent)
-            .Take(3)
+            .Take(2)
             .Select(p => $"{p.Name} (CPU {p.CpuPercent:0.0}% / 内存 {Formatters.FormatBytes(p.WorkingSetBytes)})");
         OvTopResProcs.Text = topRes.Any() ? string.Join("  ·  ", topRes) : "--";
     }

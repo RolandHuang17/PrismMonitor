@@ -79,4 +79,27 @@ public class V15FeaturesTests
             if (File.Exists(path)) File.Delete(path);
         }
     }
+
+    [Fact]
+    public void SettingsStore_RoundTripsTaskbarVisualStyle()
+    {
+        var defaults = new AppSettings();
+        Assert.Equal(TaskbarVisualStyle.ModernBars, defaults.TaskbarStyle);
+
+        var path = Path.Combine(Path.GetTempPath(), $"prism_settings_v19_{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new SettingsStore(path);
+            foreach (var style in new[] { TaskbarVisualStyle.CompactMinimal, TaskbarVisualStyle.NetFocus, TaskbarVisualStyle.ModernBars })
+            {
+                store.Save(new AppSettings { TaskbarStyle = style });
+                var loaded = store.Load();
+                Assert.Equal(style, loaded.TaskbarStyle);
+            }
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
 }

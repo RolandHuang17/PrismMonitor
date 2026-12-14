@@ -63,35 +63,41 @@
         </Border.ToolTip>
 
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <!-- Col 1: Direct vs Proxy (exact fixed widths = zero jitter) -->
+            <!-- Col 1: Direct vs Proxy (exact fixed widths = zero jitter, tight arrow-to-number pairing) -->
             <StackPanel x:Name="ColNet" Width="132" VerticalAlignment="Center">
                 <Grid Height="17">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="10" />
-                        <ColumnDefinition Width="10" />
-                        <ColumnDefinition Width="51" />
-                        <ColumnDefinition Width="10" />
-                        <ColumnDefinition Width="51" />
+                        <ColumnDefinition Width="58" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="56" />
                     </Grid.ColumnDefinitions>
                     <Ellipse x:Name="DotDirect" Grid.Column="0" Width="5.5" Height="5.5" Fill="{DynamicResource DirectBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Opacity="0.45" />
-                    <TextBlock x:Name="ArrDirectDown" Grid.Column="1" Text="↓" FontSize="10" Foreground="{DynamicResource DirectBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextAlignment="Center" />
-                    <TextBlock Grid.Column="2" x:Name="TbDirectDownText" Text="0B" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextAlignment="Right" />
-                    <TextBlock x:Name="ArrDirectUp" Grid.Column="3" Text="↑" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextAlignment="Center" />
-                    <TextBlock Grid.Column="4" x:Name="TbDirectUpText" Text="0B" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextAlignment="Right" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="ArrDirectDown" Text="↓" FontSize="10" Foreground="{DynamicResource DirectBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" Margin="0,0,1,0" />
+                        <TextBlock x:Name="TbDirectDownText" Text="0B" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="ArrDirectUp" Text="↑" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" Margin="0,0,1,0" />
+                        <TextBlock x:Name="TbDirectUpText" Text="0B" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Grid>
                 <Grid Height="17">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="10" />
-                        <ColumnDefinition Width="10" />
-                        <ColumnDefinition Width="51" />
-                        <ColumnDefinition Width="10" />
-                        <ColumnDefinition Width="51" />
+                        <ColumnDefinition Width="58" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="56" />
                     </Grid.ColumnDefinitions>
                     <Ellipse x:Name="DotProxy" Grid.Column="0" Width="5.5" Height="5.5" Fill="{DynamicResource ProxyBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Opacity="0.45" />
-                    <TextBlock x:Name="ArrProxyDown" Grid.Column="1" Text="↓" FontSize="10" Foreground="{DynamicResource ProxyBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextAlignment="Center" />
-                    <TextBlock Grid.Column="2" x:Name="TbProxyDownText" Text="0B" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextAlignment="Right" />
-                    <TextBlock x:Name="ArrProxyUp" Grid.Column="3" Text="↑" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextAlignment="Center" />
-                    <TextBlock Grid.Column="4" x:Name="TbProxyUpText" Text="0B" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextAlignment="Right" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="ArrProxyDown" Text="↓" FontSize="10" Foreground="{DynamicResource ProxyBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" Margin="0,0,1,0" />
+                        <TextBlock x:Name="TbProxyDownText" Text="0B" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="ArrProxyUp" Text="↑" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" Margin="0,0,1,0" />
+                        <TextBlock x:Name="TbProxyUpText" Text="0B" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Grid>
             </StackPanel>
 
@@ -99,8 +105,8 @@
 
             <!-- Col 2: CPU & GPU with sleek 2px micro-bars -->
             <StackPanel x:Name="ColCompute" Width="74" VerticalAlignment="Center">
-                <StackPanel x:Name="RowCpu" VerticalAlignment="Center">
-                    <Grid Height="14">
+                <StackPanel x:Name="RowCpu" VerticalAlignment="Center" Height="17">
+                    <Grid Height="13">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="28" />
                             <ColumnDefinition Width="46" />
@@ -108,13 +114,13 @@
                         <TextBlock x:Name="LblTbCpu" Grid.Column="0" Text="CPU" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" x:Name="TbCpuLoadText" Text="0%" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextAlignment="Right" />
                     </Grid>
-                    <Grid x:Name="BarCpuTrack" Height="2" Margin="0,1,0,2">
+                    <Grid x:Name="BarCpuTrack" Height="2" Margin="0,1,0,1">
                         <Border CornerRadius="1" Background="#2894A3B8" />
                         <Border x:Name="BarCpuFill" HorizontalAlignment="Left" Width="0" CornerRadius="1" Background="{DynamicResource CpuBrush}" />
                     </Grid>
                 </StackPanel>
-                <StackPanel x:Name="RowGpu" VerticalAlignment="Center">
-                    <Grid Height="14">
+                <StackPanel x:Name="RowGpu" VerticalAlignment="Center" Height="17">
+                    <Grid Height="13">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="28" />
                             <ColumnDefinition Width="46" />
@@ -122,7 +128,7 @@
                         <TextBlock x:Name="LblTbGpu" Grid.Column="0" Text="GPU" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" x:Name="TbGpuLoadText" Text="0%" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextAlignment="Right" />
                     </Grid>
-                    <Grid x:Name="BarGpuTrack" Height="2" Margin="0,1,0,0">
+                    <Grid x:Name="BarGpuTrack" Height="2" Margin="0,1,0,1">
                         <Border CornerRadius="1" Background="#2894A3B8" />
                         <Border x:Name="BarGpuFill" HorizontalAlignment="Left" Width="0" CornerRadius="1" Background="{DynamicResource GpuBrush}" />
                     </Grid>
@@ -133,8 +139,8 @@
 
             <!-- Col 3: RAM & DISK/FPS -->
             <StackPanel x:Name="ColExtra" Width="74" VerticalAlignment="Center">
-                <StackPanel x:Name="RowRam" VerticalAlignment="Center">
-                    <Grid Height="14">
+                <StackPanel x:Name="RowRam" VerticalAlignment="Center" Height="17">
+                    <Grid Height="13">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="28" />
                             <ColumnDefinition Width="46" />
@@ -142,7 +148,7 @@
                         <TextBlock x:Name="LblTbRam" Grid.Column="0" Text="RAM" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" x:Name="TbRamText" Text="0%" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextAlignment="Right" />
                     </Grid>
-                    <Grid x:Name="BarRamTrack" Height="2" Margin="0,1,0,2">
+                    <Grid x:Name="BarRamTrack" Height="2" Margin="0,1,0,1">
                         <Border CornerRadius="1" Background="#2894A3B8" />
                         <Border x:Name="BarRamFill" HorizontalAlignment="Left" Width="0" CornerRadius="1" Background="{DynamicResource RamBrush}" />
                     </Grid>

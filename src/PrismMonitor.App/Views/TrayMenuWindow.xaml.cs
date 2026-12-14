@@ -99,7 +99,7 @@ public partial class TrayMenuWindow : Window
         var dGpu = snap.Hardware.Gpus.FirstOrDefault(g => g.IsDedicated) ?? snap.Hardware.Gpus.FirstOrDefault();
         string gpuStr = dGpu != null ? $"{dGpu.UsagePercent:0}%" : "--%";
         TxtTrayCompute.Text = $"CPU {snap.Hardware.CpuUsagePercent:0}% · GPU {gpuStr}";
-        TxtTrayRam.Text = $"RAM {snap.Hardware.RamUsagePercent:0}% ({Formatters.FormatBytes(snap.Hardware.RamUsedBytes)})";
+        TxtTrayRam.Text = $"RAM {snap.Hardware.RamUsagePercent:0}% · {Formatters.FormatBytes(snap.Hardware.RamUsedBytes)}";
 
         var dotBrushKey = snap.Network.MihomoConnected ? "CpuBrush" : "TextMutedBrush";
         if (System.Windows.Application.Current?.TryFindResource(dotBrushKey) is System.Windows.Media.Brush br)

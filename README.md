@@ -4,7 +4,7 @@ A lightweight, zero-driver native **Windows 11** system & proxy traffic monitor 
 
 ---
 
-## Features (v1.8.0)
+## Features (v1.9.0)
 
 - **Per-Process Network Split (Direct vs. Proxy), Node Analytics & Live Connection Control**
   - Integrates natively with **Clash Verge / Mihomo** (`\\.\pipe\verge-mihomo-*`) + Windows `GetExtendedTcpTable`/`GetExtendedUdpTable` port-to-PID mapping + Windows Kernel ETW (`NetworkTCPIP`).

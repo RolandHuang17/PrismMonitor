@@ -1,5 +1,13 @@
 # Changelog
 
+## [v1.9.0] - 2026-12-15
+### Fixed & Refined (Visual QA Polish Pass)
+- **Tray Menu Header Anti-Clipping (`TrayMenuWindow`)**: Widened the tray popup from `264px` to `296px` with separated telemetry columns (`Auto` / `10px` / `*`) so live speeds (`↓ / ↑`) and `CPU / GPU / RAM` metrics never clip or collide in both dark and light themes.
+- **Taskbar Arrow-to-Number Grouping & Micro-Bar Breathing (`TaskbarWidgetWindow`)**: Paired each `↓` / `↑` glyph tightly beside its own speed value while keeping a clean horizontal gap between download and upload pairs inside fixed-width columns (preserving `0px` jitter), and gave the 2px CPU/GPU/RAM micro-bars vertical breathing room below baselines.
+- **DataGrid Star-Column Resilience (`DashboardFlyoutWindow` & Preview Pipeline)**: Added `MinWidth` guards across all star-sized DataGrid columns (`NetProcessGrid`, `ProxyConnGrid`, `ComputeProcessGrid`) so columns never collapse during tab transitions, plus a `ContextIdle` WPF dispatcher pump in `--preview`.
+- **Overview Footer Readability**: Tightened the Overview network session/today summary and limited bottom top-process highlights to crisp non-truncated pairs (`Take(2)`).
+- **Tests**: Added unit tests verifying `TaskbarVisualStyle` defaults and `SettingsStore` round-trip persistence.
+
 ## [v1.8.0] - 2026-12-15
 ### Redesigned & Optimized (Zero-WinForms Fluent Overhaul)
 - **Removed WinForms & `System.Drawing` (`NativeTrayIconService` + `TrayMenuWindow`)**: Replaced `System.Windows.Forms.NotifyIcon`, WinForms `ContextMenuStrip`, and `System.Drawing` process icon extraction with pure Win32 `Shell_NotifyIconW` (`NOTIFYICON_VERSION_4`, `TaskbarCreated` auto-recovery), `SHGetFileInfoW`, and a custom WPF Fluent Glass `TrayMenuWindow` (`Width="264"`).
