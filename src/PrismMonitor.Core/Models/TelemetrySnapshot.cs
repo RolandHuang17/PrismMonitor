@@ -101,6 +101,7 @@ public sealed class FpsSummary
 {
     public double CurrentFps { get; init; }
     public double OnePercentLowFps { get; init; }
+    public double ZeroPointOnePercentLowFps { get; init; }
     public double FrameTimeMs { get; init; }
     public string ForegroundProcessName { get; init; } = string.Empty;
     public int ForegroundPid { get; init; }
@@ -117,6 +118,7 @@ public sealed class TelemetryHistory
     public IReadOnlyList<double> CpuTempSeries { get; init; } = Array.Empty<double>();
     public IReadOnlyList<double> GpuTempSeries { get; init; } = Array.Empty<double>();
     public IReadOnlyList<double> FpsSeries { get; init; } = Array.Empty<double>();
+    public IReadOnlyList<double> FrameTimeSeries { get; init; } = Array.Empty<double>();
 }
 
 public sealed class TelemetrySnapshot

@@ -3,6 +3,7 @@ namespace PrismMonitor.Telemetry.Graphics;
 public readonly record struct FpsMetrics(
     double CurrentFps,
     double OnePercentLowFps,
+    double ZeroPointOnePercentLowFps,
     double FrameTimeMs,
     bool IsActive);
 
@@ -73,7 +74,7 @@ public sealed class FpsWindowCalculator
         {
             PruneAll(nowSeconds);
             if (targetPid <= 0 || !_timestampsByPid.TryGetValue(targetPid, out var queue))
-                return new FpsMetrics(0, 0, 0, false);
+                return new FpsMetrics(0, 0, 0, 0, false);
 
             return ComputeFromQueue(queue, nowSeconds);
         }
@@ -87,7 +88,7 @@ public sealed class FpsWindowCalculator
     {
         string fgNorm = NormalizeAppName(foregroundAppName);
         if (IsIgnoredApp(fgNorm))
-            return (foregroundPid, new FpsMetrics(0, 0, 0, false));
+            return (foregroundPid, new FpsMetrics(0, 0, 0, 0, false));
 
         lock (_lock)
         {
@@ -125,21 +126,21 @@ public sealed class FpsWindowCalculator
             }
         }
 
-        return (foregroundPid, new FpsMetrics(0, 0, 0, false));
+        return (foregroundPid, new FpsMetrics(0, 0, 0, 0, false));
     }
 
     private static FpsMetrics ComputeFromQueue(Queue<double> queue, double nowSeconds)
     {
         if (queue.Count < 2)
-            return new FpsMetrics(0, 0, 0, false);
+            return new FpsMetrics(0, 0, 0, 0, false);
 
         var arr = queue.ToArray();
         double span = arr[^1] - arr[0];
         if (span <= 0.05)
-            return new FpsMetrics(0, 0, 0, false);
+            return new FpsMetrics(0, 0, 0, 0, false);
 
         if (nowSeconds - arr[^1] > 0.8)
-            return new FpsMetrics(0, 0, 0, false);
+            return new FpsMetrics(0, 0, 0, 0, false);
 
         int frameIntervals = arr.Length - 1;
         double fps = frameIntervals / span;
@@ -156,9 +157,20 @@ public sealed class FpsWindowCalculator
         double p99FrameSec = deltas[p99Index];
         double onePercentLow = p99FrameSec > 0 ? 1.0 / p99FrameSec : fps;
 
+        // 0.1% Low FPS: average of the worst max(1, ceil(n * 0.001)) frame times
+        int worstCount = Math.Max(1, (int)Math.Ceiling(deltas.Length * 0.001));
+        double worstSum = 0;
+        for (int i = deltas.Length - worstCount; i < deltas.Length; i++)
+        {
+            worstSum += deltas[i];
+        }
+        double worstAvgSec = worstSum / worstCount;
+        double zeroPointOneLow = worstAvgSec > 0 ? 1.0 / worstAvgSec : onePercentLow;
+
         return new FpsMetrics(
             Math.Round(fps, 1),
             Math.Round(Math.Min(fps, onePercentLow), 1),
+            Math.Round(Math.Min(onePercentLow, zeroPointOneLow), 1),
             Math.Round(avgFrameMs, 2),
             true);
     }

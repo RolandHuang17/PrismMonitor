@@ -9,6 +9,7 @@ using PrismMonitor.App.ViewModels;
 using PrismMonitor.Core.Models;
 using PrismMonitor.Core.Services;
 using PrismMonitor.Core.Utils;
+using PrismMonitor.Telemetry.Processes;
 
 namespace PrismMonitor.App.Views;
 
@@ -20,6 +21,9 @@ public partial class DashboardFlyoutWindow : Window
     private readonly Func<string, Task<bool>> _closeConnection;
     private readonly Func<IEnumerable<string>, Task<int>> _closeConnections;
     private readonly Func<Task<(int? DirectMs, int? ProxyMs, string ProxyNode)>> _probeLatency;
+    private readonly Func<Task<MemoryCleanResult>> _cleanMemory;
+    private readonly Func<bool> _toggleHudDrag;
+    private readonly Action<AppThemeMode> _setTheme;
     private readonly Action _saveSettings;
     private readonly Action _applySettings;
     private readonly Action _toggleTheme;
@@ -27,11 +31,13 @@ public partial class DashboardFlyoutWindow : Window
 
     private TelemetrySnapshot _latest = new();
     private string? _selectedNetProcessKey;
+    private bool _initialized;
     private bool _loadingSettingsUi;
     private DateTime _lastShownUtc = DateTime.MinValue;
     private bool _suppressAutoHide;
     private string? _transientConnNotice;
     private DateTime _transientConnNoticeUntilUtc = DateTime.MinValue;
+    private DateTime _memCleanNoticeUntilUtc = DateTime.MinValue;
 
     public DashboardFlyoutWindow(
         AppSettings settings,
@@ -40,6 +46,9 @@ public partial class DashboardFlyoutWindow : Window
         Func<string, Task<bool>> closeConnection,
         Func<IEnumerable<string>, Task<int>> closeConnections,
         Func<Task<(int? DirectMs, int? ProxyMs, string ProxyNode)>> probeLatency,
+        Func<Task<MemoryCleanResult>> cleanMemory,
+        Func<bool> toggleHudDrag,
+        Action<AppThemeMode> setTheme,
         Action saveSettings,
         Action applySettings,
         Action toggleTheme,
@@ -52,10 +61,14 @@ public partial class DashboardFlyoutWindow : Window
         _closeConnection = closeConnection;
         _closeConnections = closeConnections;
         _probeLatency = probeLatency;
+        _cleanMemory = cleanMemory;
+        _toggleHudDrag = toggleHudDrag;
+        _setTheme = setTheme;
         _saveSettings = saveSettings;
         _applySettings = applySettings;
         _toggleTheme = toggleTheme;
         _onVisibilityChanged = onVisibilityChanged;
+        _initialized = true;
 
         VersionBadgeText.Text = AppVersionInfo.DisplayVersion;
         AboutVersionText.Text = $"版本：{AppVersionInfo.DisplayVersion}";
@@ -82,12 +95,41 @@ public partial class DashboardFlyoutWindow : Window
         _loadingSettingsUi = true;
         try
         {
+            CmbTheme.SelectedIndex = _settings.Theme switch
+            {
+                AppThemeMode.LightGlass => 1,
+                AppThemeMode.NordFrost => 2,
+                AppThemeMode.CyberMidnight => 3,
+                AppThemeMode.System => 4,
+                _ => 0
+            };
+
             ChkShowPill.IsChecked = _settings.ShowFloatingPill;
+            ChkPillCompact.IsChecked = _settings.PillCompactMode;
+            ChkPillAutoHide.IsChecked = _settings.PillAutoHideOnEdge;
             ChkShowTaskbar.IsChecked = _settings.ShowTaskbarWidget;
             ChkShowGameHud.IsChecked = _settings.ShowGameHud;
+            ChkHudGraph.IsChecked = _settings.GameHudShowGraph;
             ChkLockPill.IsChecked = _settings.PillLocked;
             ChkClickThrough.IsChecked = _settings.PillClickThrough;
             ChkLatencyProbe.IsChecked = _settings.EnableLatencyProbe;
+
+            int pillPct = (int)Math.Round(_settings.PillOpacity * 100);
+            SldPillOpacity.Value = pillPct;
+            TxtPillOpacityLabel.Text = $"悬浮胶囊透明度: {pillPct}%";
+
+            int hudPct = (int)Math.Round(_settings.GameHudOpacity * 100);
+            SldHudOpacity.Value = hudPct;
+            TxtHudOpacityLabel.Text = $"游戏 HUD 透明度: {hudPct}%";
+
+            CmbHudCorner.SelectedIndex = _settings.GameHudCorner switch
+            {
+                GameHudCornerMode.TopRight => 1,
+                GameHudCornerMode.BottomLeft => 2,
+                GameHudCornerMode.BottomRight => 3,
+                GameHudCornerMode.Custom => 4,
+                _ => 0
+            };
 
             ChkTbNet.IsChecked = _settings.TbShowNetwork;
             ChkTbCpu.IsChecked = _settings.TbShowCpu;
@@ -195,6 +237,7 @@ public partial class DashboardFlyoutWindow : Window
         // CPU
         OvCpuName.Text = string.IsNullOrEmpty(snap.Hardware.CpuName) ? "Processor" : snap.Hardware.CpuName;
         OvCpuLoad.Text = $"{snap.Hardware.CpuUsagePercent:0.0}%";
+        OvCpuLoad.Foreground = MetricColors.GetLoadBrush(snap.Hardware.CpuUsagePercent, 70, 90, "CpuBrush");
         OvCpuTemp.Text = Formatters.FormatTemp(snap.Hardware.CpuTempC);
         OvCpuTemp.Foreground = MetricColors.GetTempBrush(snap.Hardware.CpuTempC, "CpuBrush");
         OvCpuPower.Text = snap.Hardware.CpuPackagePowerW.HasValue ? $"{snap.Hardware.CpuPackagePowerW.Value:0.0} W" : string.Empty;
@@ -213,6 +256,7 @@ public partial class DashboardFlyoutWindow : Window
         {
             OvGpuName.Text = dGpu.Name;
             OvGpuLoad.Text = $"{dGpu.UsagePercent:0}%";
+            OvGpuLoad.Foreground = MetricColors.GetLoadBrush(dGpu.UsagePercent, 80, 95, "GpuBrush");
             OvGpuTemp.Text = Formatters.FormatTemp(dGpu.TempC);
             OvGpuTemp.Foreground = MetricColors.GetTempBrush(dGpu.TempC, "GpuBrush");
             OvGpuVram.Text = dGpu.VramTotalBytes > 0
@@ -230,12 +274,19 @@ public partial class DashboardFlyoutWindow : Window
 
         // RAM + Disk R/W + Disk Temps + FPS
         OvRamText.Text = $"内存 {Formatters.FormatBytes(snap.Hardware.RamUsedBytes)} / {Formatters.FormatBytes(snap.Hardware.RamTotalBytes)} ({snap.Hardware.RamUsagePercent:0.0}%)";
+        OvRamText.Foreground = MetricColors.GetLoadBrush(snap.Hardware.RamUsagePercent, 75, 90, "RamBrush");
         OvRamBar.Value = snap.Hardware.RamUsagePercent;
+        OvRamBar.Foreground = MetricColors.GetLoadBrush(snap.Hardware.RamUsagePercent, 75, 90, "RamBrush");
+
+        if (OvMemCleanFeedback.Visibility == Visibility.Visible && DateTime.UtcNow > _memCleanNoticeUntilUtc)
+        {
+            OvMemCleanFeedback.Visibility = Visibility.Collapsed;
+        }
 
         if (snap.Fps.IsActive && snap.Fps.CurrentFps > 0)
         {
             OvFpsBadge.Text = $"{snap.Fps.CurrentFps:0} FPS";
-            OvFpsDetail.Text = $"1% Low {snap.Fps.OnePercentLowFps:0} FPS · {snap.Fps.FrameTimeMs:0.0} ms · {snap.Fps.ForegroundProcessName}";
+            OvFpsDetail.Text = $"1% Low {snap.Fps.OnePercentLowFps:0} · 0.1% Low {snap.Fps.ZeroPointOnePercentLowFps:0} · {snap.Fps.FrameTimeMs:0.0} ms · {snap.Fps.ForegroundProcessName}";
         }
         else if (!snap.Fps.IsEtwAvailable)
         {
@@ -688,10 +739,13 @@ public partial class DashboardFlyoutWindow : Window
 
     private void SettingCheckbox_Changed(object sender, RoutedEventArgs e)
     {
-        if (_loadingSettingsUi) return;
+        if (!_initialized || _loadingSettingsUi) return;
         _settings.ShowFloatingPill = ChkShowPill.IsChecked == true;
+        _settings.PillCompactMode = ChkPillCompact.IsChecked == true;
+        _settings.PillAutoHideOnEdge = ChkPillAutoHide.IsChecked == true;
         _settings.ShowTaskbarWidget = ChkShowTaskbar.IsChecked == true;
         _settings.ShowGameHud = ChkShowGameHud.IsChecked == true;
+        _settings.GameHudShowGraph = ChkHudGraph.IsChecked == true;
         _settings.PillLocked = ChkLockPill.IsChecked == true;
         _settings.PillClickThrough = ChkClickThrough.IsChecked == true;
         _settings.EnableLatencyProbe = ChkLatencyProbe.IsChecked == true;
@@ -706,9 +760,80 @@ public partial class DashboardFlyoutWindow : Window
         _applySettings();
     }
 
+    private async void BtnCleanMemory_Click(object sender, RoutedEventArgs e)
+    {
+        BtnCleanMemory.IsEnabled = false;
+        BtnCleanMemory.Content = "清理中...";
+        try
+        {
+            var res = await _cleanMemory();
+            OvMemCleanFeedback.Text = $"✓ 已清理 {res.TrimmedCount} 个后台进程，释放 {Formatters.FormatBytes(res.FreedBytes)}";
+            OvMemCleanFeedback.Visibility = Visibility.Visible;
+            _memCleanNoticeUntilUtc = DateTime.UtcNow.AddSeconds(5);
+        }
+        finally
+        {
+            BtnCleanMemory.IsEnabled = true;
+            BtnCleanMemory.Content = "清理内存";
+        }
+    }
+
+    private void CmbTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_initialized || _loadingSettingsUi) return;
+        if (CmbTheme.SelectedItem is ComboBoxItem item && item.Tag is string tag && Enum.TryParse<AppThemeMode>(tag, out var mode))
+        {
+            _setTheme(mode);
+        }
+    }
+
+    private void SldPillOpacity_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_initialized || _loadingSettingsUi || TxtPillOpacityLabel == null) return;
+        int pct = (int)Math.Round(SldPillOpacity.Value);
+        _settings.PillOpacity = Math.Clamp(pct / 100.0, 0.35, 1.0);
+        TxtPillOpacityLabel.Text = $"悬浮胶囊透明度: {pct}%";
+        _saveSettings();
+        _applySettings();
+    }
+
+    private void SldHudOpacity_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_initialized || _loadingSettingsUi || TxtHudOpacityLabel == null) return;
+        int pct = (int)Math.Round(SldHudOpacity.Value);
+        _settings.GameHudOpacity = Math.Clamp(pct / 100.0, 0.40, 1.0);
+        TxtHudOpacityLabel.Text = $"游戏 HUD 透明度: {pct}%";
+        _saveSettings();
+        _applySettings();
+    }
+
+    private void CmbHudCorner_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_initialized || _loadingSettingsUi) return;
+        if (CmbHudCorner.SelectedItem is ComboBoxItem item && item.Tag is string tag && Enum.TryParse<GameHudCornerMode>(tag, out var corner))
+        {
+            _settings.GameHudCorner = corner;
+            _saveSettings();
+            _applySettings();
+        }
+    }
+
+    private void BtnToggleHudDrag_Click(object sender, RoutedEventArgs e)
+    {
+        bool unlocked = _toggleHudDrag();
+        BtnToggleHudDrag.Content = unlocked ? "锁定 HUD 穿透" : "解锁拖动 HUD";
+        if (unlocked && !_settings.ShowGameHud)
+        {
+            _settings.ShowGameHud = true;
+            ChkShowGameHud.IsChecked = true;
+            _saveSettings();
+            _applySettings();
+        }
+    }
+
     private void SldTaskbarOffset_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_loadingSettingsUi || TxtTbOffsetLabel == null) return;
+        if (!_initialized || _loadingSettingsUi || TxtTbOffsetLabel == null) return;
         _settings.TaskbarOffsetX = (int)Math.Round(SldTaskbarOffset.Value);
         TxtTbOffsetLabel.Text = $"任务栏水平微调: {_settings.TaskbarOffsetX} px";
         _saveSettings();
@@ -722,7 +847,7 @@ public partial class DashboardFlyoutWindow : Window
 
     private void CmbTaskbarAlign_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loadingSettingsUi) return;
+        if (!_initialized || _loadingSettingsUi) return;
         if (CmbTaskbarAlign.SelectedItem is ComboBoxItem item && item.Tag is string tag)
         {
             _settings.TaskbarAlignment = tag == "TaskbarLeft" ? TaskbarAlignmentMode.TaskbarLeft : TaskbarAlignmentMode.TrayLeft;
@@ -751,7 +876,7 @@ public partial class DashboardFlyoutWindow : Window
 
     private void CmbNetworkAdapter_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loadingSettingsUi) return;
+        if (!_initialized || _loadingSettingsUi) return;
         if (CmbNetworkAdapter.SelectedItem is ComboBoxItem item && item.Tag is string tag)
         {
             _settings.PreferredNetworkAdapter = tag;
@@ -762,7 +887,7 @@ public partial class DashboardFlyoutWindow : Window
 
     private void CmbRefreshRate_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loadingSettingsUi) return;
+        if (!_initialized || _loadingSettingsUi) return;
         if (CmbRefreshRate.SelectedItem is ComboBoxItem item && int.TryParse(item.Tag?.ToString(), out int ms))
         {
             _settings.RefreshIntervalMs = ms;

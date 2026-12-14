@@ -1,0 +1,35 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="SurfaceBgBrush" Color="#F0090B10" />
+    <SolidColorBrush x:Key="PillBgBrush" Color="#EC0B0E14" />
+    <SolidColorBrush x:Key="CardBgBrush" Color="#CC111520" />
+    <SolidColorBrush x:Key="CardAltBgBrush" Color="#B30D1019" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#3300E5FF" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#2200E5FF" />
+    <SolidColorBrush x:Key="HoverBgBrush" Color="#2400E5FF" />
+    <SolidColorBrush x:Key="SelectedBgBrush" Color="#3B00E5FF" />
+
+    <SolidColorBrush x:Key="GridAltRowBrush" Color="#0A00E5FF" />
+    <SolidColorBrush x:Key="SparklineGridBrush" Color="#1F00E5FF" />
+    <SolidColorBrush x:Key="InputBgBrush" Color="#CC0B0E14" />
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#3D00E5FF" />
+    <SolidColorBrush x:Key="PopupBgBrush" Color="#F70B0E14" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#5500E5FF" />
+    <SolidColorBrush x:Key="TaskbarHoverBgBrush" Color="#2400E5FF" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F8FAFC" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#7C8BA1" />
+
+    <SolidColorBrush x:Key="DirectBrush" Color="#00E5FF" />
+    <SolidColorBrush x:Key="ProxyBrush" Color="#E879F9" />
+    <SolidColorBrush x:Key="CpuBrush" Color="#4ADE80" />
+    <SolidColorBrush x:Key="GpuBrush" Color="#FB7185" />
+    <SolidColorBrush x:Key="RamBrush" Color="#38BDF8" />
+    <SolidColorBrush x:Key="FpsBrush" Color="#FACC15" />
+    <SolidColorBrush x:Key="WarnBrush" Color="#FB923C" />
+    <SolidColorBrush x:Key="CritBrush" Color="#EF4444" />
+
+    <FontFamily x:Key="UiFont">Segoe UI Variable Display, Microsoft YaHei UI, Segoe UI</FontFamily>
+    <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Microsoft YaHei UI</FontFamily>
+</ResourceDictionary>

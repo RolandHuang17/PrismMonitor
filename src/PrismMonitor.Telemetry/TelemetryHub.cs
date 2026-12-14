@@ -22,6 +22,7 @@ public sealed class TelemetryHub : IDisposable
     private readonly EtwFpsCollector _fpsCollector;
     private readonly HardwareSensorCollector _sensorCollector = new();
     private readonly BatteryCollector _batteryCollector = new();
+    private readonly MemoryCleanerService _memoryCleaner = new();
 
     private List<ProcessResourceSample> _cachedProcSamples = new();
     private Dictionary<int, ProcessGpuSample> _cachedGpuPerPid = new();
@@ -46,6 +47,7 @@ public sealed class TelemetryHub : IDisposable
     private readonly RingBuffer<double> _cpuTempHist = new(60);
     private readonly RingBuffer<double> _gpuTempHist = new(60);
     private readonly RingBuffer<double> _fpsHist = new(60);
+    private readonly RingBuffer<double> _frameTimeHist = new(60);
 
     private readonly Stopwatch _tickWatch = Stopwatch.StartNew();
     private CancellationTokenSource? _cts;
@@ -77,6 +79,9 @@ public sealed class TelemetryHub : IDisposable
         var topNode = ResolveTopActiveProxyNode(LatestSnapshot.ActiveProxyConnections);
         return _latencyProbe.ProbeNowAsync(topNode, LatestSnapshot.Network.MihomoConnected, ct);
     }
+
+    public Task<MemoryCleanResult> CleanBackgroundMemoryAsync()
+        => _memoryCleaner.CleanBackgroundMemoryAsync(() => _processCollector.GetSystemMemory());
 
     public void Start()
     {
@@ -225,6 +230,7 @@ public sealed class TelemetryHub : IDisposable
         _cpuTempHist.Add(sensors.CpuTempC ?? 0);
         _gpuTempHist.Add(topGpuTemp);
         _fpsHist.Add(fps.IsActive ? fps.CurrentFps : 0);
+        _frameTimeHist.Add(fps.IsActive ? fps.FrameTimeMs : 0);
 
         var snapshot = new TelemetrySnapshot
         {
@@ -258,7 +264,8 @@ public sealed class TelemetryHub : IDisposable
                 GpuSeries = _gpuHist.ToArray(),
                 CpuTempSeries = _cpuTempHist.ToArray(),
                 GpuTempSeries = _gpuTempHist.ToArray(),
-                FpsSeries = _fpsHist.ToArray()
+                FpsSeries = _fpsHist.ToArray(),
+                FrameTimeSeries = _frameTimeHist.ToArray()
             },
             Processes = mergedProcesses,
             ActiveProxyConnections = mihomoResult.Connections

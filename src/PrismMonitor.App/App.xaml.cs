@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Interop;
+using Microsoft.Win32;
 using PrismMonitor.App.Services;
 using PrismMonitor.App.Views;
 using PrismMonitor.Core.Models;
@@ -109,6 +110,9 @@ public partial class App : Application
             id => _hub.CloseProxyConnectionAsync(id),
             ids => _hub.CloseProxyConnectionsAsync(ids),
             () => _hub.TriggerLatencyProbeAsync(),
+            () => _hub.CleanBackgroundMemoryAsync(),
+            ToggleGameHudDrag,
+            SetTheme,
             SaveSettings,
             ApplyDisplaySettings,
             ToggleTheme,
@@ -116,7 +120,9 @@ public partial class App : Application
         _pillWindow = new FloatingPillWindow(_settings, OpenDashboardFromPill, SaveSettings, ToggleTheme, QuitApp);
         _taskbarWindow = new TaskbarWidgetWindow(_settings, OpenDashboardFromTaskbar, SaveSettings, ApplyDisplaySettings, QuitApp);
         _taskbarEmbedder = new TaskbarEmbedder(_taskbarWindow, () => _taskbarWindow.DesiredWidthDip);
-        _gameHudWindow = new GameHudWindow(_settings);
+        _gameHudWindow = new GameHudWindow(_settings, SaveSettings);
+
+        SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
 
         SetupTrayIcon();
         SetupGlobalHotkey();
@@ -419,6 +425,7 @@ public partial class App : Application
             if (_settings.ShowGameHud)
             {
                 if (!_gameHudWindow.IsVisible) _gameHudWindow.Show();
+                _gameHudWindow.ApplyHudConfig();
             }
             else if (_gameHudWindow.IsVisible)
             {
@@ -427,22 +434,62 @@ public partial class App : Application
         }
     }
 
+    private void OnSystemPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (_settings.Theme == AppThemeMode.System)
+        {
+            Dispatcher.BeginInvoke(() => ApplyThemeDictionary(AppThemeMode.System));
+        }
+    }
+
+    private bool ToggleGameHudDrag()
+    {
+        if (_gameHudWindow == null) return false;
+        bool next = !_gameHudWindow.IsDragUnlocked;
+        _gameHudWindow.SetDragUnlocked(next);
+        return next;
+    }
+
     private void SaveSettings()
     {
         _settingsStore.Save(_settings);
     }
 
+    private void SetTheme(AppThemeMode mode)
+    {
+        _settings.Theme = mode;
+        ApplyThemeDictionary(mode);
+        SaveSettings();
+        if (_dashboardWindow?.IsVisible == true)
+            _dashboardWindow.SyncSettingsUi();
+    }
+
     private void ToggleTheme()
     {
-        _settings.Theme = _settings.Theme == AppThemeMode.DarkGlass ? AppThemeMode.LightGlass : AppThemeMode.DarkGlass;
-        ApplyThemeDictionary(_settings.Theme);
-        SaveSettings();
+        var next = _settings.Theme switch
+        {
+            AppThemeMode.DarkGlass => AppThemeMode.LightGlass,
+            AppThemeMode.LightGlass => AppThemeMode.NordFrost,
+            AppThemeMode.NordFrost => AppThemeMode.CyberMidnight,
+            AppThemeMode.CyberMidnight => AppThemeMode.System,
+            _ => AppThemeMode.DarkGlass
+        };
+        SetTheme(next);
     }
 
     private void ApplyThemeDictionary(AppThemeMode mode)
     {
-        bool useLight = mode == AppThemeMode.LightGlass;
-        string uri = useLight ? "Themes/LightGlassTheme.xaml" : "Themes/DarkGlassTheme.xaml";
+        var effective = mode == AppThemeMode.System
+            ? (StartupTaskService.IsSystemAppsLightTheme() ? AppThemeMode.LightGlass : AppThemeMode.DarkGlass)
+            : mode;
+
+        string uri = effective switch
+        {
+            AppThemeMode.LightGlass => "Themes/LightGlassTheme.xaml",
+            AppThemeMode.NordFrost => "Themes/NordFrostTheme.xaml",
+            AppThemeMode.CyberMidnight => "Themes/CyberMidnightTheme.xaml",
+            _ => "Themes/DarkGlassTheme.xaml"
+        };
 
         Resources.MergedDictionaries.Clear();
         Resources.MergedDictionaries.Add(new ResourceDictionary
@@ -536,7 +583,14 @@ public partial class App : Application
         menu.Items.Add(toggleTaskbar);
         menu.Items.Add(toggleHud);
         menu.Items.Add(toggleClickThrough);
-        menu.Items.Add("切换深色/浅色主题", null, (_, _) => ToggleTheme());
+        menu.Items.Add("切换主题皮肤", null, (_, _) => ToggleTheme());
+        menu.Items.Add("一键清理闲置内存", null, async (_, _) =>
+        {
+            var res = await _hub.CleanBackgroundMemoryAsync();
+            _trayIcon?.ShowBalloonTip(2500, "PrismMonitor 内存清理",
+                $"已清理 {res.TrimmedCount} 个后台进程，释放 {Formatters.FormatBytes(res.FreedBytes)}",
+                ToolTipIcon.Info);
+        });
 
         if (!StartupTaskService.IsElevated())
         {
@@ -600,6 +654,7 @@ public partial class App : Application
 
     private void QuitApp()
     {
+        SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
         _ipcCts?.Cancel();
         if (_hotkeySource != null)
         {

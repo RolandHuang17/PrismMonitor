@@ -2,7 +2,7 @@
 
 A lightweight, native **Windows 11** system monitor built with **C# (.NET 8) + WPF** (Fluent Glass UI), designed for low background CPU/memory overhead (~47 MB WorkingSet) and rich per-process telemetry.
 
-## Features (v1.4.0)
+## Features (v1.5.0)
 
 - **Per-Process Network Split (Direct vs. Proxy), Node Analytics & Live Connection Control**
   - Integrates natively with **Clash Verge / Mihomo** (`\\.\pipe\verge-mihomo-*`) + Windows `GetExtendedTcpTable`/`GetExtendedUdpTable` port-to-PID mapping + Windows Kernel ETW (`NetworkTCPIP`).
@@ -12,15 +12,15 @@ A lightweight, native **Windows 11** system monitor built with **C# (.NET 8) + W
   - Task-Manager-accurate system CPU% via Win32 `GetSystemTimes` + zero-PDH per-core CPU bars (`NtQuerySystemInformation`) + per-process CPU%, Working Set, Private Memory, and real-time Disk Read/Write I/O (`GetProcessIoCounters`), with **Group by App** (default) or **Expand by PID** toggle.
   - Per-process GPU% (3D / Copy / VideoDecode) and Dedicated/Shared VRAM via native Windows PDH (`PdhAddEnglishCounterW`, locale-independent) across both dedicated NVIDIA GPUs and integrated GPUs.
   - Real-time NVIDIA GPU temperature, load, VRAM, power draw, and core clock via `nvml.dll` (`0.03 ms` NVML-only fast path in background mode; full PDH per-PID GPU runs every 4s when minimized and 1s when open).
-- **Zero-Injection Real-Time FPS & Optional Game HUD**
-  - Measures foreground app **FPS**, **1% Low FPS**, and **frametime (ms)** via Windows ETW (`Microsoft-Windows-DXGI` / `D3D9`) without DLL injection, ignoring unrelated background tray/shell apps and sub-0.5ms duplicate bursts.
-  - Optional click-through **Game HUD** overlay toggled globally with **`Alt+F12`**.
+- **Zero-Injection Real-Time FPS & Pro Game HUD v2**
+  - Measures foreground app **FPS**, **1% Low FPS**, **0.1% Low FPS**, and **frametime (ms)** via Windows ETW (`Microsoft-Windows-DXGI` / `D3D9`) without DLL injection, ignoring unrelated background tray/shell apps and sub-0.5ms duplicate bursts.
+  - Optional click-through **Game HUD v2** overlay toggled globally with **`Alt+F12`**, featuring a live frametime sparkline, 4-corner presets, opacity slider, and temporary drag-unlock positioning.
 - **CPU, GPU, NVMe Temperatures, Disk Throughput & Laptop Battery**
   - Integrates `LibreHardwareMonitorLib` (with modern signed `PawnIO` driver support) for AMD/Intel CPU package temperatures, NVMe SSD temperatures, and laptop battery power/health (`W` charge/discharge rate, health %, remaining time), plus real-time disk read/write throughput (MB/s), NIC adapter selector, and 3-color temperature alerts (`75°C` / `88°C`).
-- **Three Desktop Display Modes (Independently Toggleable)**
-  1. **Floating Desktop Pill**: Compact frosted-glass capsule with edge snapping, position lock, and click-through mode.
+- **Three Desktop Display Modes & 4+1 Themes (`DarkGlass`, `LightGlass`, `NordFrost`, `CyberMidnight`, `System`)**
+  1. **Floating Desktop Pill**: Compact frosted-glass capsule with edge snapping, screen-edge auto-hide, compact mode, opacity slider, 3-level load/temp alert coloring, position lock, and click-through mode.
   2. **Windows 11 Taskbar Embedded Bar**: Zero-jitter fixed-grid layout (`SizeToContent="Manual"` + cached physical pixel `SetWindowPos`), customizable visible metrics, horizontal pixel offset slider, light/dark taskbar auto-contrast, hover highlight, and fullscreen auto-hide.
-  3. **Bento Dashboard Flyout**: Dual-theme Fluent Glass UI (`DarkGlass` & `LightGlass`) with version badge, pin/auto-hide toggle, scroll-preserving 1 Hz DataGrids, 60s dual-series sparklines + peak readouts, Network & Proxy split ledger, Compute & RAM app manager, and Hardware Sensors & Settings.
+  3. **Bento Dashboard Flyout**: Multi-theme Fluent Glass UI with live Windows `System` theme tracking, version badge, pin/auto-hide toggle, scroll-preserving 1 Hz DataGrids, safe background memory trimmer (`清理内存`), 60s dual-series sparklines + peak readouts, Network & Proxy split ledger + 7-day stacked bar chart, Compute & RAM app manager, and Hardware Sensors & Settings.
 
 ## Project Structure
 

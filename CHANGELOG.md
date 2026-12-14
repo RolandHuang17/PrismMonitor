@@ -1,5 +1,12 @@
 # Changelog
 
+## [v1.5.0] - 2026-12-15
+### Added
+- **Multi-Theme Engine & Live System Follow**: Added `NordFrost` and `CyberMidnight` themes alongside `DarkGlass` and `LightGlass`, plus real-time `System` theme tracking via `AppsUseLightTheme` and `UserPreferenceChanged`.
+- **Floating Pill Enhancements (LiteMonitor Style)**: Added screen-edge auto-hide (collapses to a subtle glowing edge handle after 1.2s when docked to top/left/right edge), compact mode, opacity slider (`35%–100%`), and 3-level color alerts for CPU/GPU/RAM/Temps.
+- **Pro Game HUD v2 (CapFrameX / MiniHUD Style)**: Added `0.1% Low FPS`, 60s frametime sparkline inside `GameHudWindow`, 4-corner presets (`TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, `Custom`), HUD opacity slider, and temporary drag-unlock toggle.
+- **Safe On-Demand Memory Optimizer**: Added `MemoryCleanerService` (`EmptyWorkingSet` excluding foreground app, self, and protected OS processes) accessible via Overview `清理内存` button and tray context menu.
+
 ## [v1.4.0] - 2026-12-15
 ### Added
 - **Live Mihomo Connection Control**: Added right-click context menu on the active connections table to terminate a single connection (`DELETE /connections/{id}`), close all proxy connections for an app, or copy destination host / rule & node.

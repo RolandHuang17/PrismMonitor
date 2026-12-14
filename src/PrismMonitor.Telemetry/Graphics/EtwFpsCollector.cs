@@ -127,6 +127,7 @@ public sealed class EtwFpsCollector : IDisposable
         {
             CurrentFps = metrics.CurrentFps,
             OnePercentLowFps = metrics.OnePercentLowFps,
+            ZeroPointOnePercentLowFps = metrics.ZeroPointOnePercentLowFps,
             FrameTimeMs = metrics.FrameTimeMs,
             ForegroundPid = activePid,
             ForegroundProcessName = procName,

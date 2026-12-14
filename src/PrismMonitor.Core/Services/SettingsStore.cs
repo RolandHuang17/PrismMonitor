@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace PrismMonitor.Core.Models;
 
@@ -6,7 +7,18 @@ public enum AppThemeMode
 {
     DarkGlass,
     LightGlass,
+    NordFrost,
+    CyberMidnight,
     System
+}
+
+public enum GameHudCornerMode
+{
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+    Custom
 }
 
 public enum TaskbarAlignmentMode
@@ -25,6 +37,8 @@ public sealed class AppSettings
     public double PillTop { get; set; } = 16;
     public bool PillLocked { get; set; } = false;
     public bool PillClickThrough { get; set; } = false;
+    public bool PillAutoHideOnEdge { get; set; } = false;
+    public bool PillCompactMode { get; set; } = false;
     public double PillOpacity { get; set; } = 0.90;
 
     public TaskbarAlignmentMode TaskbarAlignment { get; set; } = TaskbarAlignmentMode.TrayLeft;
@@ -37,6 +51,9 @@ public sealed class AppSettings
     public bool GroupProcessesByApp { get; set; } = true;
     public bool ShowGameHud { get; set; } = false;
     public bool DashboardPinned { get; set; } = false;
+    public GameHudCornerMode GameHudCorner { get; set; } = GameHudCornerMode.TopLeft;
+    public double GameHudOpacity { get; set; } = 0.90;
+    public bool GameHudShowGraph { get; set; } = true;
     public double GameHudLeft { get; set; } = 18;
     public double GameHudTop { get; set; } = 18;
 
@@ -52,7 +69,9 @@ public sealed class SettingsStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        WriteIndented = true
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals
     };
 
     public string SettingsFilePath { get; }
@@ -82,6 +101,7 @@ public sealed class SettingsStore
                 {
                     loaded.RefreshIntervalMs = Math.Clamp(loaded.RefreshIntervalMs, 500, 5000);
                     loaded.PillOpacity = Math.Clamp(loaded.PillOpacity, 0.35, 1.0);
+                    loaded.GameHudOpacity = Math.Clamp(loaded.GameHudOpacity, 0.40, 1.0);
                     loaded.TaskbarOffsetX = Math.Clamp(loaded.TaskbarOffsetX, -400, 400);
                     return loaded;
                 }

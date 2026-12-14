@@ -362,8 +362,12 @@
                         </DockPanel>
 
                         <StackPanel Grid.Row="1" Margin="0,8,0,8">
-                            <TextBlock x:Name="OvRamText" Text="内存 0 / 0 GB (0%)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource RamBrush}" FontFamily="{StaticResource MonoFont}" />
+                            <DockPanel>
+                                <TextBlock x:Name="OvRamText" Text="内存 0 / 0 GB (0%)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource RamBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+                                <Button x:Name="BtnCleanMemory" Style="{StaticResource FluentButtonStyle}" Click="BtnCleanMemory_Click" HorizontalAlignment="Right" Padding="7,2" Content="清理内存" FontSize="10.5" ToolTip="安全清理后台闲置进程工作集（自动跳过当前前台窗口与系统核心）" />
+                            </DockPanel>
                             <ProgressBar x:Name="OvRamBar" Height="6" Margin="0,5,0,0" Minimum="0" Maximum="100" Value="0" Foreground="{DynamicResource RamBrush}" Background="{DynamicResource DividerBrush}" BorderThickness="0" />
+                            <TextBlock x:Name="OvMemCleanFeedback" Text="" FontSize="10.5" Foreground="{DynamicResource CpuBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,3,0,0" Visibility="Collapsed" />
                         </StackPanel>
 
                         <StackPanel Grid.Row="2" VerticalAlignment="Center">
@@ -595,11 +599,40 @@
                         <StackPanel>
                             <TextBlock Text="显示形态与桌面交互" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
 
+                            <TextBlock Text="界面主题风格" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                            <ComboBox x:Name="CmbTheme" Margin="0,0,0,8" SelectionChanged="CmbTheme_SelectionChanged">
+                                <ComboBoxItem Content="深邃毛玻璃 (DarkGlass)" Tag="DarkGlass" />
+                                <ComboBoxItem Content="浅色云母 (LightGlass)" Tag="LightGlass" />
+                                <ComboBoxItem Content="北欧极光霜 (NordFrost)" Tag="NordFrost" />
+                                <ComboBoxItem Content="赛博暗夜霓虹 (CyberMidnight)" Tag="CyberMidnight" />
+                                <ComboBoxItem Content="跟随 Windows 系统主题" Tag="System" />
+                            </ComboBox>
+
                             <CheckBox x:Name="ChkShowPill" Content="显示桌面悬浮胶囊条" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkPillCompact" Content="悬浮胶囊极简紧凑模式" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkPillAutoHide" Content="悬浮胶囊贴边自动收起" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkLockPill" Content="锁定桌面悬浮胶囊位置" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkClickThrough" Content="桌面悬浮胶囊鼠标穿透" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <TextBlock x:Name="TxtPillOpacityLabel" Text="悬浮胶囊透明度: 90%" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,2" />
+                            <Slider x:Name="SldPillOpacity" Minimum="35" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,8" ValueChanged="SldPillOpacity_ValueChanged" />
+
                             <CheckBox x:Name="ChkShowTaskbar" Content="显示 Windows 11 任务栏嵌入条" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
                             <CheckBox x:Name="ChkShowGameHud" Content="启用 Alt+F12 游戏内点击穿透 HUD" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <CheckBox x:Name="ChkLockPill" Content="锁定桌面悬浮胶囊位置" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <CheckBox x:Name="ChkClickThrough" Content="桌面悬浮胶囊鼠标穿透" Margin="0,0,0,10" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkHudGraph" Content="游戏 HUD 显示帧时间曲线 (Frametime)" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="游戏 HUD 屏幕角位" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                <Button x:Name="BtnToggleHudDrag" Style="{StaticResource FluentButtonStyle}" Click="BtnToggleHudDrag_Click" HorizontalAlignment="Right" Padding="7,2" Content="解锁拖动 HUD" FontSize="10.5" />
+                            </DockPanel>
+                            <ComboBox x:Name="CmbHudCorner" Margin="0,0,0,6" SelectionChanged="CmbHudCorner_SelectionChanged">
+                                <ComboBoxItem Content="左上角 (Top-Left)" Tag="TopLeft" />
+                                <ComboBoxItem Content="右上角 (Top-Right)" Tag="TopRight" />
+                                <ComboBoxItem Content="左下角 (Bottom-Left)" Tag="BottomLeft" />
+                                <ComboBoxItem Content="右下角 (Bottom-Right)" Tag="BottomRight" />
+                                <ComboBoxItem Content="自定义拖动位置" Tag="Custom" />
+                            </ComboBox>
+                            <TextBlock x:Name="TxtHudOpacityLabel" Text="游戏 HUD 透明度: 90%" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,2" />
+                            <Slider x:Name="SldHudOpacity" Minimum="40" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,10" ValueChanged="SldHudOpacity_ValueChanged" />
 
                             <TextBlock Text="任务栏显示列" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
                             <WrapPanel Margin="0,0,0,8">

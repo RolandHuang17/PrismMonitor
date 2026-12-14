@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using PrismMonitor.App.Services;
 using PrismMonitor.Core.Models;
 using PrismMonitor.Core.Utils;
@@ -9,11 +10,25 @@ namespace PrismMonitor.App.Views;
 
 public partial class FloatingPillWindow : Window
 {
+    private enum DockEdge
+    {
+        None,
+        Top,
+        Left,
+        Right
+    }
+
     private readonly AppSettings _settings;
     private readonly Action _openDashboard;
     private readonly Action _saveSettings;
     private readonly Action _toggleTheme;
     private readonly Action _quitApp;
+    private readonly DispatcherTimer _edgeHideTimer;
+
+    private bool _isEdgeCollapsed;
+    private DockEdge _collapsedEdge = DockEdge.None;
+    private double _expandedLeft;
+    private double _expandedTop;
 
     public FloatingPillWindow(
         AppSettings settings,
@@ -29,6 +44,16 @@ public partial class FloatingPillWindow : Window
         _toggleTheme = toggleTheme;
         _quitApp = quitApp;
 
+        _edgeHideTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(1200)
+        };
+        _edgeHideTimer.Tick += (_, _) =>
+        {
+            _edgeHideTimer.Stop();
+            TryCollapseToEdge();
+        };
+
         Loaded += (_, _) =>
         {
             ApplyPositionFromSettings();
@@ -41,6 +66,25 @@ public partial class FloatingPillWindow : Window
     {
         PillBorder.Opacity = _settings.PillOpacity;
         WindowInteropEx.ConfigureOverlayWindow(this, _settings.PillClickThrough);
+
+        bool compact = _settings.PillCompactMode;
+        var labelVis = compact ? Visibility.Collapsed : Visibility.Visible;
+        LblDirect.Visibility = labelVis;
+        LblProxy.Visibility = labelVis;
+        LblCpu.Visibility = labelVis;
+        LblGpu.Visibility = labelVis;
+        SepRam.Visibility = labelVis;
+        RamPanel.Visibility = labelVis;
+
+        if (!_settings.PillAutoHideOnEdge || _settings.PillClickThrough)
+        {
+            ExpandFromEdge();
+        }
+        else if (!IsMouseOver && DetectDockEdge() != DockEdge.None)
+        {
+            _edgeHideTimer.Stop();
+            _edgeHideTimer.Start();
+        }
     }
 
     public void UpdateSnapshot(TelemetrySnapshot snap)
@@ -51,15 +95,19 @@ public partial class FloatingPillWindow : Window
         ProxyUpText.Text = $"↑{Formatters.FormatSpeedCompact(snap.Network.ProxyUpBps)}";
 
         CpuText.Text = Formatters.FormatPercent(snap.Hardware.CpuUsagePercent);
+        CpuText.Foreground = MetricColors.GetLoadBrush(snap.Hardware.CpuUsagePercent, 70, 90, "CpuBrush");
         CpuTempText.Text = snap.Hardware.CpuTempC.HasValue ? Formatters.FormatTemp(snap.Hardware.CpuTempC) : string.Empty;
         CpuTempText.Foreground = MetricColors.GetTempBrush(snap.Hardware.CpuTempC, "TextSecondaryBrush");
 
         var dGpu = snap.Hardware.Gpus.FirstOrDefault(g => g.IsDedicated) ?? snap.Hardware.Gpus.FirstOrDefault();
-        GpuText.Text = dGpu != null ? Formatters.FormatPercent(dGpu.UsagePercent) : "--%";
+        double gpuPct = dGpu?.UsagePercent ?? 0;
+        GpuText.Text = dGpu != null ? Formatters.FormatPercent(gpuPct) : "--%";
+        GpuText.Foreground = MetricColors.GetLoadBrush(gpuPct, 80, 95, "GpuBrush");
         GpuTempText.Text = dGpu?.TempC.HasValue == true ? Formatters.FormatTemp(dGpu.TempC) : string.Empty;
         GpuTempText.Foreground = MetricColors.GetTempBrush(dGpu?.TempC, "TextSecondaryBrush");
 
         RamText.Text = Formatters.FormatPercent(snap.Hardware.RamUsagePercent);
+        RamText.Foreground = MetricColors.GetLoadBrush(snap.Hardware.RamUsagePercent, 75, 90, "RamBrush");
 
         var maxDiskTemp = snap.Hardware.Disks.Where(d => d.TempC.HasValue).Select(d => d.TempC!.Value).DefaultIfEmpty(0).Max();
         DiskTempText.Text = maxDiskTemp > 0 ? $"SSD {maxDiskTemp:0}°C" : string.Empty;
@@ -73,6 +121,88 @@ public partial class FloatingPillWindow : Window
         else
         {
             FpsPanel.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private DockEdge DetectDockEdge()
+    {
+        var wa = SystemParameters.WorkArea;
+        if (Top <= wa.Top + 10) return DockEdge.Top;
+        if (Left <= wa.Left + 10) return DockEdge.Left;
+        if (Left + ActualWidth >= wa.Right - 10) return DockEdge.Right;
+        return DockEdge.None;
+    }
+
+    private void TryCollapseToEdge()
+    {
+        if (_isEdgeCollapsed || !_settings.PillAutoHideOnEdge || _settings.PillClickThrough) return;
+        if (ContextMenu?.IsOpen == true || IsMouseOver) return;
+
+        var edge = DetectDockEdge();
+        if (edge == DockEdge.None) return;
+
+        _expandedLeft = Left;
+        _expandedTop = Top;
+        _collapsedEdge = edge;
+        _isEdgeCollapsed = true;
+
+        var wa = SystemParameters.WorkArea;
+        if (edge == DockEdge.Top)
+        {
+            PillHandleBorder.Width = 84;
+            PillHandleBorder.Height = 6;
+            PillBorder.Visibility = Visibility.Collapsed;
+            PillHandleBorder.Visibility = Visibility.Visible;
+            Left = Math.Clamp(_expandedLeft + Math.Max(0, (ActualWidth - 92) / 2.0), wa.Left + 8, wa.Right - 100);
+            Top = wa.Top + 1;
+        }
+        else if (edge == DockEdge.Left)
+        {
+            PillHandleBorder.Width = 6;
+            PillHandleBorder.Height = 52;
+            PillBorder.Visibility = Visibility.Collapsed;
+            PillHandleBorder.Visibility = Visibility.Visible;
+            Left = wa.Left + 1;
+            Top = _expandedTop;
+        }
+        else if (edge == DockEdge.Right)
+        {
+            PillHandleBorder.Width = 6;
+            PillHandleBorder.Height = 52;
+            PillBorder.Visibility = Visibility.Collapsed;
+            PillHandleBorder.Visibility = Visibility.Visible;
+            Left = wa.Right - 15;
+            Top = _expandedTop;
+        }
+    }
+
+    private void ExpandFromEdge()
+    {
+        _edgeHideTimer.Stop();
+        if (!_isEdgeCollapsed) return;
+
+        _isEdgeCollapsed = false;
+        PillHandleBorder.Visibility = Visibility.Collapsed;
+        PillBorder.Visibility = Visibility.Visible;
+
+        var wa = SystemParameters.WorkArea;
+        Left = Math.Clamp(_expandedLeft, wa.Left + 4, Math.Max(wa.Left + 4, wa.Right - 220));
+        Top = Math.Clamp(_expandedTop, wa.Top + 4, Math.Max(wa.Top + 4, wa.Bottom - 44));
+        _collapsedEdge = DockEdge.None;
+    }
+
+    private void Root_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        ExpandFromEdge();
+    }
+
+    private void Root_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_settings.PillAutoHideOnEdge || _settings.PillClickThrough || ContextMenu?.IsOpen == true) return;
+        if (DetectDockEdge() != DockEdge.None)
+        {
+            _edgeHideTimer.Stop();
+            _edgeHideTimer.Start();
         }
     }
 
@@ -93,6 +223,11 @@ public partial class FloatingPillWindow : Window
 
     private void Root_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (_isEdgeCollapsed)
+        {
+            ExpandFromEdge();
+            return;
+        }
         if (e.OriginalSource is DependencyObject d && IsInsideButton(d)) return;
         if (_settings.PillLocked) return;
 
@@ -147,6 +282,22 @@ public partial class FloatingPillWindow : Window
         var openItem = new MenuItem { Header = "打开详情仪表盘" };
         openItem.Click += (_, _) => _openDashboard();
 
+        var compactItem = new MenuItem { Header = "极简紧凑模式", IsCheckable = true, IsChecked = _settings.PillCompactMode };
+        compactItem.Click += (_, _) =>
+        {
+            _settings.PillCompactMode = compactItem.IsChecked;
+            ApplyOverlayFlags();
+            _saveSettings();
+        };
+
+        var autoHideItem = new MenuItem { Header = "贴边自动收起", IsCheckable = true, IsChecked = _settings.PillAutoHideOnEdge };
+        autoHideItem.Click += (_, _) =>
+        {
+            _settings.PillAutoHideOnEdge = autoHideItem.IsChecked;
+            ApplyOverlayFlags();
+            _saveSettings();
+        };
+
         var lockItem = new MenuItem { Header = "锁定胶囊位置", IsCheckable = true, IsChecked = _settings.PillLocked };
         lockItem.Click += (_, _) =>
         {
@@ -162,7 +313,16 @@ public partial class FloatingPillWindow : Window
             _saveSettings();
         };
 
-        var themeItem = new MenuItem { Header = "切换深色/浅色主题" };
+        menu.Opened += (_, _) =>
+        {
+            _edgeHideTimer.Stop();
+            compactItem.IsChecked = _settings.PillCompactMode;
+            autoHideItem.IsChecked = _settings.PillAutoHideOnEdge;
+            lockItem.IsChecked = _settings.PillLocked;
+            clickThroughItem.IsChecked = _settings.PillClickThrough;
+        };
+
+        var themeItem = new MenuItem { Header = "切换主题皮肤" };
         themeItem.Click += (_, _) => _toggleTheme();
 
         var hideItem = new MenuItem { Header = "隐藏悬浮胶囊" };
@@ -178,6 +338,8 @@ public partial class FloatingPillWindow : Window
 
         menu.Items.Add(openItem);
         menu.Items.Add(new Separator());
+        menu.Items.Add(compactItem);
+        menu.Items.Add(autoHideItem);
         menu.Items.Add(lockItem);
         menu.Items.Add(clickThroughItem);
         menu.Items.Add(themeItem);

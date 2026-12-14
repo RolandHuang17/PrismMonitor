@@ -36,6 +36,20 @@ public static class StartupTaskService
         }
     }
 
+    public static bool IsSystemAppsLightTheme()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            var val = key?.GetValue("AppsUseLightTheme");
+            return val is int i && i == 1;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static bool IsAutoStartTaskRegistered()
     {
         try
