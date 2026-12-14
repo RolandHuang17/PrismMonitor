@@ -27,6 +27,7 @@ public sealed class MihomoPipeClient : IDisposable
     private string? _activeEndpointKey;
     private string _cachedVersion = string.Empty;
     private bool _cachedTunEnabled;
+    private bool _hasSeededBaseline;
     private DateTime _lastMetaCheckUtc = DateTime.MinValue;
 
     public string EndpointOverride { get; set; } = string.Empty;
@@ -61,8 +62,7 @@ public sealed class MihomoPipeClient : IDisposable
             }
 
             var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            var portMap = NativeTcpTable.CaptureSnapshot();
-            return ParseConnectionsJson(json, elapsedSeconds, portMap, pidResolver, _cachedVersion, _cachedTunEnabled);
+            return ParseConnectionsJson(json, elapsedSeconds, null, pidResolver, _cachedVersion, _cachedTunEnabled, lazyPortLookup: true);
         }
         catch
         {
@@ -77,9 +77,12 @@ public sealed class MihomoPipeClient : IDisposable
         NativeTcpTable.PortPidMap? portMap,
         Func<int, (string Name, string Path)>? pidResolver,
         string version = "",
-        bool isTunEnabled = false)
+        bool isTunEnabled = false,
+        bool lazyPortLookup = false,
+        DateTimeOffset? utcNowOverride = null)
     {
         if (elapsedSeconds <= 0.05) elapsedSeconds = 1.0;
+        var utcNow = utcNowOverride ?? DateTimeOffset.UtcNow;
 
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -107,11 +110,18 @@ public sealed class MihomoPipeClient : IDisposable
                     dUp = Math.Max(0, upload - prev.Upload);
                     dDown = Math.Max(0, download - prev.Download);
                 }
-                else
+                else if (_hasSeededBaseline)
                 {
-                    // Short-lived connection newly observed in this 1s window: cap initial burst conservatively or attribute first snapshot bytes
-                    dUp = upload;
-                    dDown = download;
+                    // Newly observed after baseline: only attribute initial bytes if connection actually started recently
+                    var startStr = GetString(item, "start");
+                    bool isRecent = !string.IsNullOrEmpty(startStr) &&
+                                    DateTimeOffset.TryParse(startStr, out var startedAt) &&
+                                    (utcNow - startedAt).TotalSeconds <= Math.Max(3.5, elapsedSeconds * 3.0);
+                    if (isRecent)
+                    {
+                        dUp = upload;
+                        dDown = download;
+                    }
                 }
                 _prevConnTotals[id] = (upload, download);
 
@@ -143,17 +153,22 @@ public sealed class MihomoPipeClient : IDisposable
                 }
 
                 int? resolvedPid = null;
-                if (srcPort > 0 && portMap.HasValue)
+                if (srcPort > 0 && (string.IsNullOrEmpty(procName) || string.IsNullOrEmpty(procPath)))
                 {
-                    resolvedPid = portMap.Value.Resolve(network, srcPort);
-                    if (resolvedPid.HasValue && pidResolver != null &&
-                        (string.IsNullOrEmpty(procName) || string.IsNullOrEmpty(procPath)))
+                    if (!portMap.HasValue && lazyPortLookup)
+                        portMap = NativeTcpTable.CaptureSnapshot();
+
+                    if (portMap.HasValue)
                     {
-                        var (resolvedName, resolvedPath) = pidResolver(resolvedPid.Value);
-                        if (string.IsNullOrEmpty(procName) && !string.IsNullOrEmpty(resolvedName))
-                            procName = resolvedName;
-                        if (string.IsNullOrEmpty(procPath) && !string.IsNullOrEmpty(resolvedPath))
-                            procPath = resolvedPath;
+                        resolvedPid = portMap.Value.Resolve(network, srcPort);
+                        if (resolvedPid.HasValue && pidResolver != null)
+                        {
+                            var (resolvedName, resolvedPath) = pidResolver(resolvedPid.Value);
+                            if (string.IsNullOrEmpty(procName) && !string.IsNullOrEmpty(resolvedName))
+                                procName = resolvedName;
+                            if (string.IsNullOrEmpty(procPath) && !string.IsNullOrEmpty(resolvedPath))
+                                procPath = resolvedPath;
+                        }
                     }
                 }
 
@@ -224,6 +239,8 @@ public sealed class MihomoPipeClient : IDisposable
         {
             _prevConnTotals.Remove(staleId);
         }
+
+        _hasSeededBaseline = true;
 
         return new MihomoPollResult
         {
@@ -379,6 +396,8 @@ public sealed class MihomoPipeClient : IDisposable
         _httpClient?.Dispose();
         _httpClient = null;
         _activeEndpointKey = null;
+        _hasSeededBaseline = false;
+        _prevConnTotals.Clear();
     }
 
     private static string GetString(JsonElement el, string prop)

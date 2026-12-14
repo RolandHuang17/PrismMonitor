@@ -11,56 +11,50 @@
         ShowInTaskbar="False"
         ResizeMode="NoResize"
         Cursor="Hand"
+        MouseEnter="Root_MouseEnter"
+        MouseLeave="Root_MouseLeave"
         MouseLeftButtonUp="Root_MouseLeftButtonUp">
 
     <Border x:Name="RootBorder"
             Padding="8,3"
             CornerRadius="6"
             Background="#01000000">
-        <Grid VerticalAlignment="Center">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="10" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="10" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <!-- Col 1: Direct vs Proxy -->
-            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- Col 1: Direct vs Proxy (fixed MinWidth avoids horizontal jitter) -->
+            <StackPanel x:Name="ColNet" MinWidth="128" VerticalAlignment="Center" Margin="0,0,10,0">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="直 " FontSize="10.5" Foreground="{DynamicResource DirectBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
-                    <TextBlock x:Name="TbDirectText" Text="↓0B ↑0B" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
+                    <TextBlock x:Name="TbDirectText" Text="↓  0B  ↑  0B" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
                     <TextBlock Text="梯 " FontSize="10.5" Foreground="{DynamicResource ProxyBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
-                    <TextBlock x:Name="TbProxyText" Text="↓0B ↑0B" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
+                    <TextBlock x:Name="TbProxyText" Text="↓  0B  ↑  0B" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
                 </StackPanel>
             </StackPanel>
 
             <!-- Col 2: CPU & GPU -->
-            <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="CPU " FontSize="10.5" Foreground="{DynamicResource CpuBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
-                    <TextBlock x:Name="TbCpuText" Text="0% --°C" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
+            <StackPanel x:Name="ColCompute" MinWidth="92" VerticalAlignment="Center" Margin="0,0,10,0">
+                <StackPanel x:Name="RowCpu" Orientation="Horizontal">
+                    <TextBlock Text="CPU " Width="26" FontSize="10.5" Foreground="{DynamicResource CpuBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TbCpuText" Text="  0% --°" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
-                    <TextBlock Text="GPU " FontSize="10.5" Foreground="{DynamicResource GpuBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
-                    <TextBlock x:Name="TbGpuText" Text="0% --°C" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
+                <StackPanel x:Name="RowGpu" Orientation="Horizontal" Margin="0,1,0,0">
+                    <TextBlock Text="GPU " Width="26" FontSize="10.5" Foreground="{DynamicResource GpuBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TbGpuText" Text="  0% --°" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
                 </StackPanel>
             </StackPanel>
 
             <!-- Col 3: RAM & SSD/FPS -->
-            <StackPanel Grid.Column="4" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="RAM " FontSize="10.5" Foreground="{DynamicResource RamBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
-                    <TextBlock x:Name="TbRamText" Text="0%" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
+            <StackPanel x:Name="ColExtra" MinWidth="72" VerticalAlignment="Center">
+                <StackPanel x:Name="RowRam" Orientation="Horizontal">
+                    <TextBlock Text="RAM " Width="26" FontSize="10.5" Foreground="{DynamicResource RamBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TbRamText" Text="  0%" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
-                    <TextBlock x:Name="TbExtraLabel" Text="SSD " FontSize="10.5" Foreground="{DynamicResource FpsBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
+                <StackPanel x:Name="RowDiskFps" Orientation="Horizontal" Margin="0,1,0,0">
+                    <TextBlock x:Name="TbExtraLabel" Text="SSD " Width="26" FontSize="10.5" Foreground="{DynamicResource FpsBrush}" FontFamily="{StaticResource UiFont}" VerticalAlignment="Center" />
                     <TextBlock x:Name="TbExtraText" Text="--°C" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" />
                 </StackPanel>
             </StackPanel>
-        </Grid>
+        </StackPanel>
     </Border>
 </Window>

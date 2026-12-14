@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:PrismMonitor.App.Controls"
         Title="PrismMonitor"
-        Width="860"
-        Height="610"
-        MinWidth="720"
-        MinHeight="500"
+        Width="880"
+        Height="630"
+        MinWidth="740"
+        MinHeight="520"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -67,6 +67,9 @@
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBgBrush}" />
+                            </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBgBrush}" />
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DirectBrush}" />
@@ -83,7 +86,7 @@
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="RowBackground" Value="Transparent" />
-            <Setter Property="AlternatingRowBackground" Value="#0AFFFFFF" />
+            <Setter Property="AlternatingRowBackground" Value="{DynamicResource GridAltRowBrush}" />
             <Setter Property="GridLinesVisibility" Value="Horizontal" />
             <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource DividerBrush}" />
             <Setter Property="HeadersVisibility" Value="Column" />
@@ -95,6 +98,18 @@
             <Setter Property="RowHeight" Value="30" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+        </Style>
+
+        <Style TargetType="DataGridRow">
+            <Setter Property="Background" Value="Transparent" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource HoverBgBrush}" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectedBgBrush}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style TargetType="DataGridColumnHeader">
@@ -122,7 +137,7 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource SelectedBgBrush}" />
+                    <Setter Property="Background" Value="Transparent" />
                     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                 </Trigger>
             </Style.Triggers>
@@ -174,8 +189,8 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Click="ThemeButton_Click" Padding="9,4" Margin="0,0,6,0" Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand" Content="◐ 主题" FontSize="11.5" />
-                    <Button Click="HideButton_Click" Padding="9,4" Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand" Content="✕ 收起" FontSize="11.5" />
+                    <Button Style="{StaticResource FluentButtonStyle}" Click="ThemeButton_Click" Padding="9,4" Margin="0,0,6,0" Content="◐ 主题" FontSize="11.5" />
+                    <Button Style="{StaticResource FluentButtonStyle}" Click="HideButton_Click" Padding="9,4" Content="✕ 收起" FontSize="11.5" />
                 </StackPanel>
             </Grid>
 
@@ -234,9 +249,15 @@
                             </StackPanel>
                         </Grid>
 
-                        <controls:SparklineCanvas x:Name="NetSparkline" Grid.Row="2" PrimaryColor="#38BDF8" SecondaryColor="#C084FC" Margin="0,4" />
+                        <controls:SparklineCanvas x:Name="NetSparkline"
+                                                  Grid.Row="2"
+                                                  PrimaryColor="#38BDF8"
+                                                  SecondaryColor="#C084FC"
+                                                  GridBrush="{DynamicResource SparklineGridBrush}"
+                                                  PeakLabelBrush="{DynamicResource TextMutedBrush}"
+                                                  Margin="0,4" />
 
-                        <TextBlock x:Name="OvNetSession" Grid.Row="3" Text="本次会话累计 · 直连 0 B | 梯子 0 B" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" />
+                        <TextBlock x:Name="OvNetSession" Grid.Row="3" Text="本次: 直连 0 B | 梯子 0 B" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" TextTrimming="CharacterEllipsis" />
                     </Grid>
                 </Border>
 
@@ -260,7 +281,15 @@
                             <TextBlock x:Name="OvCpuPower" Text="" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Bottom" Margin="10,0,0,3" />
                         </StackPanel>
 
-                        <controls:SparklineCanvas x:Name="CpuSparkline" Grid.Row="2" PrimaryColor="#34D399" SecondaryColor="#F59E0B" FixedMax="100" Margin="0,4" />
+                        <controls:SparklineCanvas x:Name="CpuSparkline"
+                                                  Grid.Row="2"
+                                                  PrimaryColor="#34D399"
+                                                  SecondaryColor="#F59E0B"
+                                                  FixedMax="100"
+                                                  PeakLabel="100%"
+                                                  GridBrush="{DynamicResource SparklineGridBrush}"
+                                                  PeakLabelBrush="{DynamicResource TextMutedBrush}"
+                                                  Margin="0,4" />
 
                         <TextBlock x:Name="OvCpuName" Grid.Row="3" Text="AMD Ryzen 7 6800H" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                     </Grid>
@@ -289,13 +318,21 @@
                             <TextBlock x:Name="OvGpuSub" Text="" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,2,0,0" />
                         </StackPanel>
 
-                        <controls:SparklineCanvas x:Name="GpuSparkline" Grid.Row="2" PrimaryColor="#FB7185" SecondaryColor="#F59E0B" FixedMax="100" Margin="0,4" />
+                        <controls:SparklineCanvas x:Name="GpuSparkline"
+                                                  Grid.Row="2"
+                                                  PrimaryColor="#FB7185"
+                                                  SecondaryColor="#F59E0B"
+                                                  FixedMax="100"
+                                                  PeakLabel="100%"
+                                                  GridBrush="{DynamicResource SparklineGridBrush}"
+                                                  PeakLabelBrush="{DynamicResource TextMutedBrush}"
+                                                  Margin="0,4" />
 
                         <TextBlock x:Name="OvGpuName" Grid.Row="3" Text="NVIDIA GeForce RTX 3060 Laptop" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                     </Grid>
                 </Border>
 
-                <!-- Card 4: RAM + Disk Temps + FPS -->
+                <!-- Card 4: RAM + Disk Temps/RW + FPS -->
                 <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource CardStyle}">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -305,21 +342,19 @@
                         </Grid.RowDefinitions>
 
                         <DockPanel Grid.Row="0">
-                            <TextBlock Text="内存 · 硬盘温度 · 实时帧率" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBlock Text="内存 · 硬盘温度与读写 · 实时帧率" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
                             <TextBlock x:Name="OvFpsBadge" Text="-- FPS" HorizontalAlignment="Right" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource FpsBrush}" FontFamily="{StaticResource MonoFont}" />
                         </DockPanel>
 
                         <StackPanel Grid.Row="1" Margin="0,8,0,8">
-                            <DockPanel>
-                                <TextBlock x:Name="OvRamText" Text="内存 0 / 0 GB (0%)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource RamBrush}" FontFamily="{StaticResource MonoFont}" />
-                            </DockPanel>
+                            <TextBlock x:Name="OvRamText" Text="内存 0 / 0 GB (0%)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource RamBrush}" FontFamily="{StaticResource MonoFont}" />
                             <ProgressBar x:Name="OvRamBar" Height="6" Margin="0,5,0,0" Minimum="0" Maximum="100" Value="0" Foreground="{DynamicResource RamBrush}" Background="{DynamicResource DividerBrush}" BorderThickness="0" />
                         </StackPanel>
 
                         <StackPanel Grid.Row="2" VerticalAlignment="Center">
-                            <TextBlock x:Name="OvFpsDetail" Text="帧率状态：桌面静态或需管理员权限" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,6" />
-                            <TextBlock Text="硬盘温度：" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
-                            <TextBlock x:Name="OvDiskTemps" Text="--" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            <TextBlock x:Name="OvFpsDetail" Text="帧率状态：桌面静态" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,5" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="OvDiskRw" Text="磁盘读写：读 0 B/s · 写 0 B/s" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,5" />
+                            <TextBlock x:Name="OvDiskTemps" Text="硬盘温度：--" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -354,27 +389,28 @@
                 </Grid.RowDefinitions>
 
                 <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="NetFilterAll" Style="{StaticResource MiniFilterButton}" Content="全部流量" IsChecked="True" Checked="NetFilter_Changed" />
-                        <RadioButton x:Name="NetFilterProxy" Style="{StaticResource MiniFilterButton}" Content="仅梯子代理" Checked="NetFilter_Changed" />
-                        <RadioButton x:Name="NetFilterDirect" Style="{StaticResource MiniFilterButton}" Content="仅普通直连" Checked="NetFilter_Changed" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <RadioButton x:Name="NetScopeSession" Style="{StaticResource MiniFilterButton}" Content="实时 / 本次" IsChecked="True" Checked="NetScope_Changed" />
+                        <RadioButton x:Name="NetScopeToday" Style="{StaticResource MiniFilterButton}" Content="今日账本" Checked="NetScope_Changed" />
+                        <RadioButton x:Name="NetScope7Days" Style="{StaticResource MiniFilterButton}" Content="近7天" Checked="NetScope_Changed" />
+                        <Border Width="1" Height="16" Background="{DynamicResource DividerBrush}" Margin="4,0,10,0" />
+                        <RadioButton x:Name="NetFilterAll" Style="{StaticResource MiniFilterButton}" Content="全部" IsChecked="True" Checked="NetFilter_Changed" />
+                        <RadioButton x:Name="NetFilterProxy" Style="{StaticResource MiniFilterButton}" Content="仅梯子" Checked="NetFilter_Changed" />
+                        <RadioButton x:Name="NetFilterDirect" Style="{StaticResource MiniFilterButton}" Content="仅直连" Checked="NetFilter_Changed" />
                     </StackPanel>
-                    <TextBox x:Name="NetSearchBox"
-                             Width="200"
-                             HorizontalAlignment="Right"
-                             Padding="8,4"
-                             Background="{DynamicResource CardAltBgBrush}"
-                             Foreground="{DynamicResource TextPrimaryBrush}"
-                             BorderBrush="{DynamicResource CardBorderBrush}"
-                             FontSize="12"
-                             TextChanged="SearchBox_TextChanged"
-                             ToolTip="按进程名过滤" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="BtnResetTodayLedger" Style="{StaticResource FluentButtonStyle}" Click="BtnResetTodayLedger_Click" Visibility="Collapsed" Content="清空今日" FontSize="11" Padding="8,4" Margin="0,0,8,0" />
+                        <TextBox x:Name="NetSearchBox"
+                                 Width="170"
+                                 controls:TextBoxHelper.Placeholder="搜索进程名..."
+                                 TextChanged="SearchBox_TextChanged" />
+                    </StackPanel>
                 </DockPanel>
 
                 <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="4">
                     <DataGrid x:Name="NetProcessGrid" Style="{StaticResource GlassDataGrid}" SelectionChanged="NetProcessGrid_SelectionChanged">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="应用进程" Width="1.4*">
+                            <DataGridTemplateColumn Header="应用进程" Width="1.35*">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
@@ -384,9 +420,9 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="普通直连 (↓/↑)" Binding="{Binding DirectSpeedText}" Width="1.15*" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource DirectBrush}" />
-                            <DataGridTextColumn Header="梯子流量 (↓/↑)" Binding="{Binding ProxySpeedText}" Width="1.15*" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource ProxyBrush}" />
-                            <DataGridTextColumn Header="会话累计 (直连 / 梯子)" Binding="{Binding SessionTotalText}" Width="1.25*" FontFamily="{StaticResource MonoFont}" />
+                            <DataGridTextColumn Header="普通直连 (↓/↑)" Binding="{Binding DirectSpeedText}" Width="1.1*" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource DirectBrush}" />
+                            <DataGridTextColumn Header="梯子流量 (↓/↑)" Binding="{Binding ProxySpeedText}" Width="1.1*" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource ProxyBrush}" />
+                            <DataGridTextColumn x:Name="ColNetTotal" Header="累计流量 (直连 / 梯子)" Binding="{Binding SessionTotalText}" Width="1.3*" FontFamily="{StaticResource MonoFont}" />
                             <DataGridTextColumn Header="代理节点 / 出口" Binding="{Binding NodeText}" Width="1.1*" />
                         </DataGrid.Columns>
                     </DataGrid>
@@ -394,7 +430,7 @@
 
                 <DockPanel Grid.Row="2" Margin="0,10,0,6">
                     <TextBlock x:Name="ConnHeaderText" Text="Clash Verge 实时连接明细（点击上方进程可筛选）" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                    <Button x:Name="ClearProcFilterBtn" Click="ClearProcFilterBtn_Click" Visibility="Collapsed" HorizontalAlignment="Right" Padding="8,2" Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" Content="显示全部连接" FontSize="11" Cursor="Hand" />
+                    <Button x:Name="ClearProcFilterBtn" Style="{StaticResource FluentButtonStyle}" Click="ClearProcFilterBtn_Click" Visibility="Collapsed" HorizontalAlignment="Right" Padding="8,2" Content="显示全部连接" FontSize="11" />
                 </DockPanel>
 
                 <Border Grid.Row="3" Style="{StaticResource CardStyle}" Padding="4">
@@ -420,20 +456,19 @@
                 </Grid.RowDefinitions>
 
                 <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <RadioButton x:Name="ModeGroupApp" Style="{StaticResource MiniFilterButton}" Content="按应用聚合" IsChecked="True" Checked="ComputeGroup_Changed" />
+                        <RadioButton x:Name="ModeGroupPid" Style="{StaticResource MiniFilterButton}" Content="按 PID 展开" Checked="ComputeGroup_Changed" />
+                        <Border Width="1" Height="16" Background="{DynamicResource DividerBrush}" Margin="4,0,10,0" />
                         <RadioButton x:Name="SortCpu" Style="{StaticResource MiniFilterButton}" Content="按 CPU%" IsChecked="True" Checked="ComputeSort_Changed" />
-                        <RadioButton x:Name="SortRam" Style="{StaticResource MiniFilterButton}" Content="按内存占用" Checked="ComputeSort_Changed" />
+                        <RadioButton x:Name="SortRam" Style="{StaticResource MiniFilterButton}" Content="按内存" Checked="ComputeSort_Changed" />
                         <RadioButton x:Name="SortGpu" Style="{StaticResource MiniFilterButton}" Content="按 GPU%" Checked="ComputeSort_Changed" />
-                        <RadioButton x:Name="SortVram" Style="{StaticResource MiniFilterButton}" Content="按显存 VRAM" Checked="ComputeSort_Changed" />
+                        <RadioButton x:Name="SortVram" Style="{StaticResource MiniFilterButton}" Content="按显存" Checked="ComputeSort_Changed" />
                     </StackPanel>
                     <TextBox x:Name="ComputeSearchBox"
-                             Width="200"
+                             Width="185"
                              HorizontalAlignment="Right"
-                             Padding="8,4"
-                             Background="{DynamicResource CardAltBgBrush}"
-                             Foreground="{DynamicResource TextPrimaryBrush}"
-                             BorderBrush="{DynamicResource CardBorderBrush}"
-                             FontSize="12"
+                             controls:TextBoxHelper.Placeholder="搜索应用或进程..."
                              TextChanged="SearchBox_TextChanged" />
                 </DockPanel>
 
@@ -453,16 +488,16 @@
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
                                             <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,6,0" />
-                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="64" FontFamily="{StaticResource MonoFont}" />
-                            <DataGridTextColumn Header="CPU %" Binding="{Binding CpuText}" Width="74" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource CpuBrush}" />
+                            <DataGridTextColumn Header="PID / 实例" Binding="{Binding PidText}" Width="74" FontFamily="{StaticResource MonoFont}" />
+                            <DataGridTextColumn Header="CPU %" Binding="{Binding CpuText}" Width="72" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource CpuBrush}" />
                             <DataGridTextColumn Header="工作集内存" Binding="{Binding WorkingSetText}" Width="96" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource RamBrush}" />
                             <DataGridTextColumn Header="专用内存" Binding="{Binding PrivateText}" Width="92" FontFamily="{StaticResource MonoFont}" />
-                            <DataGridTextColumn Header="GPU %" Binding="{Binding GpuText}" Width="74" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource GpuBrush}" />
+                            <DataGridTextColumn Header="GPU %" Binding="{Binding GpuText}" Width="72" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource GpuBrush}" />
                             <DataGridTextColumn Header="显存 (VRAM)" Binding="{Binding VramText}" Width="92" FontFamily="{StaticResource MonoFont}" />
                             <DataGridTextColumn Header="GPU 引擎" Binding="{Binding GpuEngineSummary}" Width="90" />
                         </DataGrid.Columns>
@@ -473,7 +508,7 @@
             <!-- TAB 4: HARDWARE & SETTINGS -->
             <Grid x:Name="PanelHardware" Grid.Row="2" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.2*" />
+                    <ColumnDefinition Width="1.15*" />
                     <ColumnDefinition Width="12" />
                     <ColumnDefinition Width="1*" />
                 </Grid.ColumnDefinitions>
@@ -485,7 +520,10 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="全机硬件传感器明细" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <DockPanel Grid.Row="0">
+                            <TextBlock Text="全机硬件传感器明细" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock x:Name="HwDiskRwHeader" Text="" HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" />
+                        </DockPanel>
                         <TextBlock x:Name="HwStatusText" Grid.Row="1" Text="" FontSize="11.5" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" Margin="0,4,0,8" />
                         <DataGrid x:Name="SensorsGrid" Grid.Row="2" Style="{StaticResource GlassDataGrid}">
                             <DataGrid.Columns>
@@ -500,34 +538,50 @@
                 </Border>
 
                 <Border Grid.Column="2" Style="{StaticResource CardStyle}">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
                         <StackPanel>
-                            <TextBlock Text="显示形态与偏好设置" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                            <TextBlock Text="显示形态与桌面交互" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
 
-                            <CheckBox x:Name="ChkShowPill" Content="显示桌面悬浮胶囊条" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <CheckBox x:Name="ChkShowTaskbar" Content="显示 Windows 11 任务栏嵌入条" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <CheckBox x:Name="ChkLockPill" Content="锁定桌面悬浮胶囊位置" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <CheckBox x:Name="ChkClickThrough" Content="桌面悬浮胶囊鼠标穿透" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkShowPill" Content="显示桌面悬浮胶囊条" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkShowTaskbar" Content="显示 Windows 11 任务栏嵌入条" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkShowGameHud" Content="启用 Alt+F12 游戏内点击穿透 HUD" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkLockPill" Content="锁定桌面悬浮胶囊位置" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            <CheckBox x:Name="ChkClickThrough" Content="桌面悬浮胶囊鼠标穿透" Margin="0,0,0,10" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+
+                            <TextBlock Text="任务栏显示列" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                            <WrapPanel Margin="0,0,0,8">
+                                <CheckBox x:Name="ChkTbNet" Content="直连/梯子" Margin="0,0,12,6" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                                <CheckBox x:Name="ChkTbCpu" Content="CPU" Margin="0,0,12,6" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                                <CheckBox x:Name="ChkTbGpu" Content="GPU" Margin="0,0,12,6" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                                <CheckBox x:Name="ChkTbRam" Content="RAM" Margin="0,0,12,6" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                                <CheckBox x:Name="ChkTbExtra" Content="SSD/FPS" Margin="0,0,0,6" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                            </WrapPanel>
 
                             <TextBlock Text="任务栏停靠位置" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                            <ComboBox x:Name="CmbTaskbarAlign" Margin="0,0,0,10" SelectionChanged="CmbTaskbarAlign_SelectionChanged">
+                            <ComboBox x:Name="CmbTaskbarAlign" Margin="0,0,0,8" SelectionChanged="CmbTaskbarAlign_SelectionChanged">
                                 <ComboBoxItem Content="系统托盘左侧（推荐）" Tag="TrayLeft" />
                                 <ComboBoxItem Content="任务栏最左侧" Tag="TaskbarLeft" />
                             </ComboBox>
 
-                            <TextBlock Text="刷新间隔" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                            <ComboBox x:Name="CmbRefreshRate" Margin="0,0,0,14" SelectionChanged="CmbRefreshRate_SelectionChanged">
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock x:Name="TxtTbOffsetLabel" Text="任务栏水平微调: 0 px" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                <Button Style="{StaticResource FluentButtonStyle}" Click="BtnResetTbOffset_Click" HorizontalAlignment="Right" Padding="7,2" Content="归零" FontSize="10.5" />
+                            </DockPanel>
+                            <Slider x:Name="SldTaskbarOffset" Minimum="-300" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,10" ValueChanged="SldTaskbarOffset_ValueChanged" />
+
+                            <TextBlock Text="后台刷新间隔" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                            <ComboBox x:Name="CmbRefreshRate" Margin="0,0,0,12" SelectionChanged="CmbRefreshRate_SelectionChanged">
                                 <ComboBoxItem Content="500 ms (极速)" Tag="500" />
                                 <ComboBoxItem Content="1000 ms (均衡推荐)" Tag="1000" />
                                 <ComboBoxItem Content="2000 ms (超低占用)" Tag="2000" />
                             </ComboBox>
 
-                            <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,4,0,12" />
-                            <TextBlock Text="底层权限与传感器驱动" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                            <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,2,0,10" />
+                            <TextBlock Text="底层权限与驱动" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
 
-                            <Button x:Name="BtnAutoStart" Click="BtnAutoStart_Click" Padding="10,6" Margin="0,0,0,8" Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand" Content="配置高权限无弹窗开机自启" />
-                            <Button x:Name="BtnInstallPawnIo" Click="BtnInstallPawnIo_Click" Padding="10,6" Margin="0,0,0,8" Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand" Content="一键安装 PawnIO 驱动 (Ryzen CPU/SSD温度)" />
-                            <Button x:Name="BtnElevateSettings" Click="ElevateButton_Click" Padding="10,6" Background="{DynamicResource SelectedBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource DirectBrush}" BorderThickness="1" Cursor="Hand" Content="立即以管理员身份重启 PrismMonitor" />
+                            <Button x:Name="BtnAutoStart" Style="{StaticResource FluentButtonStyle}" Click="BtnAutoStart_Click" Margin="0,0,0,7" Content="配置高权限无弹窗开机自启" />
+                            <Button x:Name="BtnInstallPawnIo" Style="{StaticResource FluentButtonStyle}" Click="BtnInstallPawnIo_Click" Margin="0,0,0,7" Content="一键安装 PawnIO 驱动 (CPU/SSD温度)" />
+                            <Button x:Name="BtnElevateSettings" Style="{StaticResource FluentButtonStyle}" Click="ElevateButton_Click" BorderBrush="{DynamicResource DirectBrush}" Content="立即以管理员身份重启 PrismMonitor" />
                         </StackPanel>
                     </ScrollViewer>
                 </Border>

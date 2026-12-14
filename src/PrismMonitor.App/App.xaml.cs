@@ -2,10 +2,12 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Forms;
+using System.Windows.Interop;
 using PrismMonitor.App.Services;
 using PrismMonitor.App.Views;
 using PrismMonitor.Core.Models;
@@ -16,6 +18,12 @@ namespace PrismMonitor.App;
 
 public partial class App : Application
 {
+    private const string ControlPipeName = "PrismMonitor_Control";
+    private const int HotkeyIdGameHud = 0x504D;
+    private const int WmHotkey = 0x0312;
+    private const uint ModAlt = 0x0001;
+    private const uint VkF12 = 0x7B;
+
     private Mutex? _singleInstanceMutex;
     private SettingsStore _settingsStore = null!;
     private AppSettings _settings = null!;
@@ -25,14 +33,23 @@ public partial class App : Application
     private TaskbarWidgetWindow? _taskbarWindow;
     private TaskbarEmbedder? _taskbarEmbedder;
     private DashboardFlyoutWindow? _dashboardWindow;
+    private GameHudWindow? _gameHudWindow;
     private NotifyIcon? _trayIcon;
     private Icon? _generatedTrayIcon;
+    private HwndSource? _hotkeySource;
+    private CancellationTokenSource? _ipcCts;
 
     [DllImport("kernel32.dll")]
     private static extern bool AttachConsole(int dwProcessId);
 
     [DllImport("kernel32.dll")]
     private static extern bool SetProcessWorkingSetSize(IntPtr hProcess, IntPtr dwMinimumWorkingSetSize, IntPtr dwMaximumWorkingSetSize);
+
+    [DllImport("user32.dll")]
+    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll")]
+    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -60,6 +77,7 @@ public partial class App : Application
         _singleInstanceMutex = new Mutex(true, "Local\\PrismMonitor_SingleInstance_Mutex", out bool isNew);
         if (!isNew)
         {
+            await SendIpcCommandAsync("SHOW");
             Shutdown(0);
             return;
         }
@@ -71,22 +89,37 @@ public partial class App : Application
         _hub = new TelemetryHub();
         _hub.UpdateSettings(_settings);
 
-        _dashboardWindow = new DashboardFlyoutWindow(_settings, SaveSettings, ApplyDisplaySettings, ToggleTheme);
+        _dashboardWindow = new DashboardFlyoutWindow(_settings, _hub.Ledger, SaveSettings, ApplyDisplaySettings, ToggleTheme, OnDashboardVisibilityChanged);
         _pillWindow = new FloatingPillWindow(_settings, OpenDashboardFromPill, SaveSettings, ToggleTheme, QuitApp);
-        _taskbarWindow = new TaskbarWidgetWindow(_settings, OpenDashboardFromTaskbar, SaveSettings, QuitApp);
+        _taskbarWindow = new TaskbarWidgetWindow(_settings, OpenDashboardFromTaskbar, SaveSettings, ApplyDisplaySettings, QuitApp);
         _taskbarEmbedder = new TaskbarEmbedder(_taskbarWindow);
+        _gameHudWindow = new GameHudWindow(_settings);
 
         SetupTrayIcon();
+        SetupGlobalHotkey();
+        StartIpcServer();
 
         _hub.SnapshotUpdated += OnSnapshotUpdated;
         _hub.Start();
 
         ApplyDisplaySettings();
+        ScheduleWorkingSetTrim(5000);
+    }
 
-        // One-time post-startup working-set trim to release initial WPF/JIT pages
+    private void OnDashboardVisibilityChanged(bool isVisible)
+    {
+        _hub.HighFrequencyDetailMode = isVisible;
+        if (!isVisible)
+        {
+            ScheduleWorkingSetTrim(1500);
+        }
+    }
+
+    private static void ScheduleWorkingSetTrim(int delayMs)
+    {
         _ = Task.Run(async () =>
         {
-            await Task.Delay(5000).ConfigureAwait(false);
+            await Task.Delay(delayMs).ConfigureAwait(false);
             try
             {
                 GC.Collect(2, GCCollectionMode.Optimized, false);
@@ -100,11 +133,96 @@ public partial class App : Application
         });
     }
 
-    private async Task<int> RunSelfTestAsync()
+    private void SetupGlobalHotkey()
     {
         try
         {
-            using var hub = new TelemetryHub("-SelfTest");
+            var parameters = new HwndSourceParameters("PrismMonitorHotkeySink")
+            {
+                Width = 0,
+                Height = 0,
+                WindowStyle = 0
+            };
+            _hotkeySource = new HwndSource(parameters);
+            _hotkeySource.AddHook(HotkeyWndProc);
+            RegisterHotKey(_hotkeySource.Handle, HotkeyIdGameHud, ModAlt, VkF12);
+        }
+        catch
+        {
+            // Ignore hotkey registration failures
+        }
+    }
+
+    private IntPtr HotkeyWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WmHotkey && wParam.ToInt32() == HotkeyIdGameHud)
+        {
+            _settings.ShowGameHud = !_settings.ShowGameHud;
+            SaveSettings();
+            ApplyDisplaySettings();
+            if (_dashboardWindow?.IsVisible == true)
+                _dashboardWindow.SyncSettingsUi();
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    private void StartIpcServer()
+    {
+        _ipcCts = new CancellationTokenSource();
+        var ct = _ipcCts.Token;
+        _ = Task.Run(async () =>
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                try
+                {
+                    using var server = new NamedPipeServerStream(ControlPipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                    await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
+                    using var reader = new StreamReader(server);
+                    var cmd = (await reader.ReadLineAsync(ct).ConfigureAwait(false))?.Trim();
+                    if (string.Equals(cmd, "SHOW", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ = Dispatcher.BeginInvoke(OpenDashboardFromPill);
+                    }
+                    else if (string.Equals(cmd, "QUIT", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ = Dispatcher.BeginInvoke(QuitApp);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch
+                {
+                    await Task.Delay(300, ct).ConfigureAwait(false);
+                }
+            }
+        }, ct);
+    }
+
+    private static async Task SendIpcCommandAsync(string command)
+    {
+        try
+        {
+            using var client = new NamedPipeClientStream(".", ControlPipeName, PipeDirection.Out, PipeOptions.Asynchronous);
+            await client.ConnectAsync(800).ConfigureAwait(false);
+            using var writer = new StreamWriter(client) { AutoFlush = true };
+            await writer.WriteLineAsync(command).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Ignore if server unavailable
+        }
+    }
+
+    private async Task<int> RunSelfTestAsync()
+    {
+        string tempLedger = Path.Combine(Path.GetTempPath(), $"prism_selftest_ledger_{Guid.NewGuid():N}.json");
+        try
+        {
+            using var hub = new TelemetryHub("-SelfTest", tempLedger) { HighFrequencyDetailMode = true };
             hub.Start();
             await Task.Delay(3200);
             var snap = await hub.SampleOnceAsync();
@@ -130,6 +248,8 @@ public partial class App : Application
                     sessionDirectUpBytes = snap.Network.SessionDirectUpBytes,
                     sessionProxyDownBytes = snap.Network.SessionProxyDownBytes,
                     sessionProxyUpBytes = snap.Network.SessionProxyUpBytes,
+                    todayDirectBytes = snap.Network.TodayDirectBytes,
+                    todayProxyBytes = snap.Network.TodayProxyBytes,
                     activeProxyConnectionCount = snap.ActiveProxyConnections.Count
                 },
                 hardware = new
@@ -139,6 +259,8 @@ public partial class App : Application
                     cpuTempC = snap.Hardware.CpuTempC,
                     ramUsedMB = Math.Round(snap.Hardware.RamUsedBytes / (1024.0 * 1024.0), 1),
                     ramTotalMB = Math.Round(snap.Hardware.RamTotalBytes / (1024.0 * 1024.0), 1),
+                    diskReadBps = Math.Round(snap.Hardware.TotalDiskReadBps, 1),
+                    diskWriteBps = Math.Round(snap.Hardware.TotalDiskWriteBps, 1),
                     gpus = snap.Hardware.Gpus,
                     disks = snap.Hardware.Disks
                 },
@@ -183,6 +305,10 @@ public partial class App : Application
             Console.Error.WriteLine(ex.ToString());
             return 1;
         }
+        finally
+        {
+            try { if (File.Exists(tempLedger)) File.Delete(tempLedger); } catch { }
+        }
     }
 
     private void OnSnapshotUpdated(TelemetrySnapshot snap)
@@ -193,6 +319,8 @@ public partial class App : Application
                 _pillWindow.UpdateSnapshot(snap);
             if (_taskbarWindow?.IsVisible == true)
                 _taskbarWindow.UpdateSnapshot(snap);
+            if (_gameHudWindow?.IsVisible == true)
+                _gameHudWindow.UpdateSnapshot(snap);
             if (_dashboardWindow?.IsVisible == true)
                 _dashboardWindow.UpdateSnapshot(snap);
         });
@@ -219,17 +347,27 @@ public partial class App : Application
         {
             if (_settings.ShowTaskbarWidget)
             {
-                // Ensure window handle is created before embedding
                 if (!_taskbarWindow.IsVisible)
-                {
                     _taskbarWindow.Show();
-                }
                 _taskbarWindow.SyncTaskbarContrast();
-                _taskbarEmbedder.Attach(_settings.TaskbarAlignment);
+                _taskbarWindow.ApplyColumnVisibility();
+                _taskbarEmbedder.Attach(_settings.TaskbarAlignment, _settings.TaskbarOffsetX);
             }
             else
             {
                 _taskbarEmbedder.Detach();
+            }
+        }
+
+        if (_gameHudWindow != null)
+        {
+            if (_settings.ShowGameHud)
+            {
+                if (!_gameHudWindow.IsVisible) _gameHudWindow.Show();
+            }
+            else if (_gameHudWindow.IsVisible)
+            {
+                _gameHudWindow.Hide();
             }
         }
     }
@@ -255,6 +393,10 @@ public partial class App : Application
         Resources.MergedDictionaries.Add(new ResourceDictionary
         {
             Source = new Uri(uri, UriKind.Relative)
+        });
+        Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("Themes/FluentControls.xaml", UriKind.Relative)
         });
     }
 
@@ -311,6 +453,14 @@ public partial class App : Application
             ApplyDisplaySettings();
         };
 
+        var toggleHud = new ToolStripMenuItem("游戏内点击穿透 HUD (Alt+F12)") { Checked = _settings.ShowGameHud, CheckOnClick = true };
+        toggleHud.CheckedChanged += (_, _) =>
+        {
+            _settings.ShowGameHud = toggleHud.Checked;
+            SaveSettings();
+            ApplyDisplaySettings();
+        };
+
         var toggleClickThrough = new ToolStripMenuItem("关闭胶囊鼠标穿透") { Visible = _settings.PillClickThrough };
         toggleClickThrough.Click += (_, _) =>
         {
@@ -323,11 +473,13 @@ public partial class App : Application
         {
             togglePill.Checked = _settings.ShowFloatingPill;
             toggleTaskbar.Checked = _settings.ShowTaskbarWidget;
+            toggleHud.Checked = _settings.ShowGameHud;
             toggleClickThrough.Visible = _settings.PillClickThrough;
         };
 
         menu.Items.Add(togglePill);
         menu.Items.Add(toggleTaskbar);
+        menu.Items.Add(toggleHud);
         menu.Items.Add(toggleClickThrough);
         menu.Items.Add("切换深色/浅色主题", null, (_, _) => ToggleTheme());
 
@@ -386,6 +538,14 @@ public partial class App : Application
 
     private void QuitApp()
     {
+        _ipcCts?.Cancel();
+        if (_hotkeySource != null)
+        {
+            try { UnregisterHotKey(_hotkeySource.Handle, HotkeyIdGameHud); } catch { }
+            _hotkeySource.RemoveHook(HotkeyWndProc);
+            _hotkeySource.Dispose();
+            _hotkeySource = null;
+        }
         if (_trayIcon != null)
         {
             _trayIcon.Visible = false;
@@ -394,7 +554,7 @@ public partial class App : Application
         _generatedTrayIcon?.Dispose();
         _taskbarEmbedder?.Dispose();
         _hub?.Dispose();
-        _singleInstanceMutex?.ReleaseMutex();
+        try { _singleInstanceMutex?.ReleaseMutex(); } catch { }
         _singleInstanceMutex?.Dispose();
         Shutdown(0);
     }

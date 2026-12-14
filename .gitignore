@@ -2,6 +2,8 @@
 bin/
 obj/
 publish/
+publish_*/
+apply-*.cmd
 out/
 artifacts/
 TestResults/

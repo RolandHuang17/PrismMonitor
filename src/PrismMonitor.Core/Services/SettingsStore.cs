@@ -28,6 +28,17 @@ public sealed class AppSettings
     public double PillOpacity { get; set; } = 0.90;
 
     public TaskbarAlignmentMode TaskbarAlignment { get; set; } = TaskbarAlignmentMode.TrayLeft;
+    public int TaskbarOffsetX { get; set; } = 0;
+    public bool TbShowNetwork { get; set; } = true;
+    public bool TbShowCpu { get; set; } = true;
+    public bool TbShowGpu { get; set; } = true;
+    public bool TbShowRam { get; set; } = true;
+    public bool TbShowDiskOrFps { get; set; } = true;
+    public bool GroupProcessesByApp { get; set; } = true;
+    public bool ShowGameHud { get; set; } = false;
+    public double GameHudLeft { get; set; } = 18;
+    public double GameHudTop { get; set; } = 18;
+
     public int RefreshIntervalMs { get; set; } = 1000;
     public string MihomoEndpointOverride { get; set; } = string.Empty;
     public string MihomoSecretOverride { get; set; } = string.Empty;
@@ -68,6 +79,7 @@ public sealed class SettingsStore
                 {
                     loaded.RefreshIntervalMs = Math.Clamp(loaded.RefreshIntervalMs, 500, 5000);
                     loaded.PillOpacity = Math.Clamp(loaded.PillOpacity, 0.35, 1.0);
+                    loaded.TaskbarOffsetX = Math.Clamp(loaded.TaskbarOffsetX, -400, 400);
                     return loaded;
                 }
             }

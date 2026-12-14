@@ -17,6 +17,54 @@ public sealed class ProcessResourceCollector
     private readonly Dictionary<int, (TimeSpan CpuTime, DateTime Timestamp)> _prevCpu = new();
     private readonly Dictionary<int, (string Name, string Path)> _pathCache = new();
     private readonly int _logicalCores = Math.Max(1, Environment.ProcessorCount);
+    private ulong _prevSysIdle;
+    private ulong _prevSysKernel;
+    private ulong _prevSysUser;
+    private bool _hasSysCpuBaseline;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileTime
+    {
+        public uint DwLowDateTime;
+        public uint DwHighDateTime;
+        public ulong ToUInt64() => ((ulong)DwHighDateTime << 32) | DwLowDateTime;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetSystemTimes(out FileTime lpIdleTime, out FileTime lpKernelTime, out FileTime lpUserTime);
+
+    public double SampleSystemCpuPercent()
+    {
+        if (!GetSystemTimes(out var idleFt, out var kernelFt, out var userFt))
+            return 0;
+
+        ulong idle = idleFt.ToUInt64();
+        ulong kernel = kernelFt.ToUInt64();
+        ulong user = userFt.ToUInt64();
+
+        if (!_hasSysCpuBaseline)
+        {
+            _prevSysIdle = idle;
+            _prevSysKernel = kernel;
+            _prevSysUser = user;
+            _hasSysCpuBaseline = true;
+            return 0;
+        }
+
+        ulong dIdle = idle - _prevSysIdle;
+        ulong dKernel = kernel - _prevSysKernel;
+        ulong dUser = user - _prevSysUser;
+
+        _prevSysIdle = idle;
+        _prevSysKernel = kernel;
+        _prevSysUser = user;
+
+        ulong total = dKernel + dUser;
+        if (total == 0) return 0;
+
+        double busy = (double)(total > dIdle ? total - dIdle : 0);
+        return Math.Clamp((busy / total) * 100.0, 0, 100.0);
+    }
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);

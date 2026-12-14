@@ -6,6 +6,7 @@ using System.Windows.Input;
 using PrismMonitor.App.Services;
 using PrismMonitor.App.ViewModels;
 using PrismMonitor.Core.Models;
+using PrismMonitor.Core.Services;
 using PrismMonitor.Core.Utils;
 
 namespace PrismMonitor.App.Views;
@@ -13,9 +14,11 @@ namespace PrismMonitor.App.Views;
 public partial class DashboardFlyoutWindow : Window
 {
     private readonly AppSettings _settings;
+    private readonly TrafficLedgerStore _ledger;
     private readonly Action _saveSettings;
     private readonly Action _applySettings;
     private readonly Action _toggleTheme;
+    private readonly Action<bool> _onVisibilityChanged;
 
     private TelemetrySnapshot _latest = new();
     private string? _selectedNetProcessKey;
@@ -23,21 +26,27 @@ public partial class DashboardFlyoutWindow : Window
 
     public DashboardFlyoutWindow(
         AppSettings settings,
+        TrafficLedgerStore ledger,
         Action saveSettings,
         Action applySettings,
-        Action toggleTheme)
+        Action toggleTheme,
+        Action<bool> onVisibilityChanged)
     {
         InitializeComponent();
         _settings = settings;
+        _ledger = ledger;
         _saveSettings = saveSettings;
         _applySettings = applySettings;
         _toggleTheme = toggleTheme;
+        _onVisibilityChanged = onVisibilityChanged;
 
         Loaded += (_, _) =>
         {
             WindowInteropEx.ApplyWin11RoundedCorners(this);
             SyncSettingsUi();
         };
+
+        IsVisibleChanged += (_, _) => _onVisibilityChanged(IsVisible);
     }
 
     public void SyncSettingsUi()
@@ -47,8 +56,21 @@ public partial class DashboardFlyoutWindow : Window
         {
             ChkShowPill.IsChecked = _settings.ShowFloatingPill;
             ChkShowTaskbar.IsChecked = _settings.ShowTaskbarWidget;
+            ChkShowGameHud.IsChecked = _settings.ShowGameHud;
             ChkLockPill.IsChecked = _settings.PillLocked;
             ChkClickThrough.IsChecked = _settings.PillClickThrough;
+
+            ChkTbNet.IsChecked = _settings.TbShowNetwork;
+            ChkTbCpu.IsChecked = _settings.TbShowCpu;
+            ChkTbGpu.IsChecked = _settings.TbShowGpu;
+            ChkTbRam.IsChecked = _settings.TbShowRam;
+            ChkTbExtra.IsChecked = _settings.TbShowDiskOrFps;
+
+            SldTaskbarOffset.Value = _settings.TaskbarOffsetX;
+            TxtTbOffsetLabel.Text = $"任务栏水平微调: {_settings.TaskbarOffsetX} px";
+
+            ModeGroupApp.IsChecked = _settings.GroupProcessesByApp;
+            ModeGroupPid.IsChecked = !_settings.GroupProcessesByApp;
 
             CmbTaskbarAlign.SelectedIndex = _settings.TaskbarAlignment == TaskbarAlignmentMode.TaskbarLeft ? 1 : 0;
             CmbRefreshRate.SelectedIndex = _settings.RefreshIntervalMs switch
@@ -88,6 +110,7 @@ public partial class DashboardFlyoutWindow : Window
         SyncSettingsUi();
         Show();
         Activate();
+        UpdateSnapshot(_latest);
     }
 
     public void UpdateSnapshot(TelemetrySnapshot snap)
@@ -95,7 +118,6 @@ public partial class DashboardFlyoutWindow : Window
         _latest = snap;
         if (!IsVisible) return;
 
-        // Header badges
         if (snap.Network.MihomoConnected)
         {
             string mode = snap.Network.IsTunModeActive ? "TUN 模式" : "系统代理";
@@ -122,15 +144,20 @@ public partial class DashboardFlyoutWindow : Window
 
         NetSparkline.PrimaryValues = snap.History.DirectDownSeries;
         NetSparkline.SecondaryValues = snap.History.ProxyDownSeries;
+        double peakNet = 0;
+        foreach (var v in snap.History.DirectDownSeries) if (v > peakNet) peakNet = v;
+        foreach (var v in snap.History.ProxyDownSeries) if (v > peakNet) peakNet = v;
+        NetSparkline.PeakLabel = peakNet > 0 ? $"峰值 {Formatters.FormatSpeed(peakNet)}" : string.Empty;
 
         long sessDirect = snap.Network.SessionDirectDownBytes + snap.Network.SessionDirectUpBytes;
         long sessProxy = snap.Network.SessionProxyDownBytes + snap.Network.SessionProxyUpBytes;
-        OvNetSession.Text = $"本次会话累计 · 直连 {Formatters.FormatBytes(sessDirect)} | 梯子 {Formatters.FormatBytes(sessProxy)}";
+        OvNetSession.Text = $"本次: 直{Formatters.FormatBytes(sessDirect)} / 梯{Formatters.FormatBytes(sessProxy)}  ·  今日: 直{Formatters.FormatBytes(snap.Network.TodayDirectBytes)} / 梯{Formatters.FormatBytes(snap.Network.TodayProxyBytes)}";
 
         // CPU
         OvCpuName.Text = string.IsNullOrEmpty(snap.Hardware.CpuName) ? "Processor" : snap.Hardware.CpuName;
         OvCpuLoad.Text = $"{snap.Hardware.CpuUsagePercent:0.0}%";
         OvCpuTemp.Text = Formatters.FormatTemp(snap.Hardware.CpuTempC);
+        OvCpuTemp.Foreground = MetricColors.GetTempBrush(snap.Hardware.CpuTempC, "CpuBrush");
         OvCpuPower.Text = snap.Hardware.CpuPackagePowerW.HasValue ? $"{snap.Hardware.CpuPackagePowerW.Value:0.0} W" : string.Empty;
         CpuSparkline.PrimaryValues = snap.History.CpuSeries;
         CpuSparkline.SecondaryValues = snap.History.CpuTempSeries;
@@ -142,6 +169,7 @@ public partial class DashboardFlyoutWindow : Window
             OvGpuName.Text = dGpu.Name;
             OvGpuLoad.Text = $"{dGpu.UsagePercent:0}%";
             OvGpuTemp.Text = Formatters.FormatTemp(dGpu.TempC);
+            OvGpuTemp.Foreground = MetricColors.GetTempBrush(dGpu.TempC, "GpuBrush");
             OvGpuVram.Text = dGpu.VramTotalBytes > 0
                 ? $"VRAM {Formatters.FormatBytes(dGpu.VramUsedBytes)} / {Formatters.FormatBytes(dGpu.VramTotalBytes)}"
                 : $"VRAM {Formatters.FormatBytes(dGpu.VramUsedBytes)}";
@@ -155,7 +183,7 @@ public partial class DashboardFlyoutWindow : Window
         GpuSparkline.PrimaryValues = snap.History.GpuSeries;
         GpuSparkline.SecondaryValues = snap.History.GpuTempSeries;
 
-        // RAM + Disk + FPS
+        // RAM + Disk R/W + Disk Temps + FPS
         OvRamText.Text = $"内存 {Formatters.FormatBytes(snap.Hardware.RamUsedBytes)} / {Formatters.FormatBytes(snap.Hardware.RamTotalBytes)} ({snap.Hardware.RamUsagePercent:0.0}%)";
         OvRamBar.Value = snap.Hardware.RamUsagePercent;
 
@@ -177,17 +205,18 @@ public partial class DashboardFlyoutWindow : Window
                 : $"前台窗口：{snap.Fps.ForegroundProcessName}（静态画面）";
         }
 
+        OvDiskRw.Text = $"磁盘读写：读 {Formatters.FormatSpeed(snap.Hardware.TotalDiskReadBps)} · 写 {Formatters.FormatSpeed(snap.Hardware.TotalDiskWriteBps)}";
+
         if (snap.Hardware.Disks.Count > 0)
         {
-            OvDiskTemps.Text = string.Join("   |   ",
+            OvDiskTemps.Text = "硬盘温度：" + string.Join("  |  ",
                 snap.Hardware.Disks.Select(d => $"{d.Name}: {Formatters.FormatTemp(d.TempC)}"));
         }
         else
         {
-            OvDiskTemps.Text = "未读出硬盘温度（需管理员 + PawnIO 驱动）";
+            OvDiskTemps.Text = "硬盘温度：未读出（需管理员 + PawnIO 驱动）";
         }
 
-        // Top strips
         var topNet = snap.Processes
             .Where(p => p.TotalNetBps > 1 || p.SessionDirectBytes + p.SessionProxyBytes > 0)
             .OrderByDescending(p => p.TotalNetBps)
@@ -196,7 +225,7 @@ public partial class DashboardFlyoutWindow : Window
             .Select(p => $"{p.Name} (直{Formatters.FormatSpeedCompact(p.DirectDownBps + p.DirectUpBps)} / 梯{Formatters.FormatSpeedCompact(p.ProxyDownBps + p.ProxyUpBps)})");
         OvTopNetProcs.Text = topNet.Any() ? string.Join("  ·  ", topNet) : "暂无活跃流量进程";
 
-        var topRes = snap.Processes
+        var topRes = ProcessAggregator.AggregateByApp(snap.Processes)
             .OrderByDescending(p => p.CpuPercent + p.GpuPercent)
             .Take(3)
             .Select(p => $"{p.Name} (CPU {p.CpuPercent:0.0}% / 内存 {Formatters.FormatBytes(p.WorkingSetBytes)})");
@@ -210,16 +239,37 @@ public partial class DashboardFlyoutWindow : Window
         bool onlyProxy = NetFilterProxy.IsChecked == true;
         bool onlyDirect = NetFilterDirect.IsChecked == true;
 
-        var rows = snap.Processes
-            .Where(p => p.TotalNetBps > 0.5 || p.SessionDirectBytes > 0 || p.SessionProxyBytes > 0 || p.ActiveProxyConnCount > 0)
-            .Where(p => !onlyProxy || p.ProxyDownBps + p.ProxyUpBps > 0.5 || p.SessionProxyBytes > 0)
-            .Where(p => !onlyDirect || p.DirectDownBps + p.DirectUpBps > 0.5 || p.SessionDirectBytes > 0)
-            .Where(p => string.IsNullOrEmpty(search) || p.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(p => p.TotalNetBps)
-            .ThenByDescending(p => p.SessionProxyBytes + p.SessionDirectBytes)
-            .Take(100)
-            .Select(NetworkProcessRow.From)
-            .ToList();
+        bool isToday = NetScopeToday.IsChecked == true;
+        bool is7Days = NetScope7Days.IsChecked == true;
+        BtnResetTodayLedger.Visibility = isToday ? Visibility.Visible : Visibility.Collapsed;
+
+        List<NetworkProcessRow> rows;
+        if (isToday || is7Days)
+        {
+            var summary = _ledger.GetSummary(DateTime.Now, is7Days ? 7 : 1);
+            ColNetTotal.Header = is7Days ? "近7天累计 (直连 / 梯子)" : "今日累计 (直连 / 梯子)";
+            rows = summary.Apps
+                .Where(a => !onlyProxy || a.TotalProxyBytes > 0)
+                .Where(a => !onlyDirect || a.TotalDirectBytes > 0)
+                .Where(a => string.IsNullOrEmpty(search) || a.AppName.Contains(search, StringComparison.OrdinalIgnoreCase))
+                .Take(120)
+                .Select(NetworkProcessRow.FromLedger)
+                .ToList();
+        }
+        else
+        {
+            ColNetTotal.Header = "本次累计 (直连 / 梯子)";
+            rows = snap.Processes
+                .Where(p => p.TotalNetBps > 0.5 || p.SessionDirectBytes > 0 || p.SessionProxyBytes > 0 || p.ActiveProxyConnCount > 0)
+                .Where(p => !onlyProxy || p.ProxyDownBps + p.ProxyUpBps > 0.5 || p.SessionProxyBytes > 0)
+                .Where(p => !onlyDirect || p.DirectDownBps + p.DirectUpBps > 0.5 || p.SessionDirectBytes > 0)
+                .Where(p => string.IsNullOrEmpty(search) || p.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(p => p.TotalNetBps)
+                .ThenByDescending(p => p.SessionProxyBytes + p.SessionDirectBytes)
+                .Take(100)
+                .Select(NetworkProcessRow.From)
+                .ToList();
+        }
 
         NetProcessGrid.ItemsSource = rows;
         if (!string.IsNullOrEmpty(selectedNetName))
@@ -227,10 +277,11 @@ public partial class DashboardFlyoutWindow : Window
             NetProcessGrid.SelectedItem = rows.FirstOrDefault(r => r.Name.Equals(selectedNetName, StringComparison.OrdinalIgnoreCase));
         }
 
+        string normFilter = NormalizeProcMatch(_selectedNetProcessKey);
         var connRows = snap.ActiveProxyConnections
-            .Where(c => string.IsNullOrEmpty(_selectedNetProcessKey) ||
-                        c.ProcessName.Equals(_selectedNetProcessKey, StringComparison.OrdinalIgnoreCase) ||
-                        c.ProcessPath.Equals(_selectedNetProcessKey, StringComparison.OrdinalIgnoreCase))
+            .Where(c => string.IsNullOrEmpty(normFilter) ||
+                        NormalizeProcMatch(c.ProcessName).Equals(normFilter, StringComparison.OrdinalIgnoreCase) ||
+                        NormalizeProcMatch(c.ProcessPath).Equals(normFilter, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(c => c.DownBps + c.UpBps)
             .ThenByDescending(c => c.TotalDownloadBytes + c.TotalUploadBytes)
             .Take(150)
@@ -240,12 +291,28 @@ public partial class DashboardFlyoutWindow : Window
         ProxyConnGrid.ItemsSource = connRows;
     }
 
+    private static string NormalizeProcMatch(string? nameOrPath)
+    {
+        if (string.IsNullOrWhiteSpace(nameOrPath)) return string.Empty;
+        var s = nameOrPath.Trim();
+        if (s.Contains('\\') || s.Contains('/'))
+            s = Path.GetFileName(s);
+        if (s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            s = s[..^4];
+        return s.ToLowerInvariant();
+    }
+
     private void UpdateComputeTab(TelemetrySnapshot snap)
     {
+        string? selectedName = (ComputeProcessGrid.SelectedItem as ComputeProcessRow)?.Name;
         int? selectedPid = (ComputeProcessGrid.SelectedItem as ComputeProcessRow)?.Pid;
         string search = ComputeSearchBox.Text.Trim();
 
-        IEnumerable<ProcessTelemetry> q = snap.Processes
+        IEnumerable<ProcessTelemetry> source = _settings.GroupProcessesByApp
+            ? ProcessAggregator.AggregateByApp(snap.Processes)
+            : snap.Processes;
+
+        IEnumerable<ProcessTelemetry> q = source
             .Where(p => string.IsNullOrEmpty(search) || p.Name.Contains(search, StringComparison.OrdinalIgnoreCase));
 
         if (SortRam.IsChecked == true)
@@ -259,7 +326,12 @@ public partial class DashboardFlyoutWindow : Window
 
         var rows = q.Take(120).Select(ComputeProcessRow.From).ToList();
         ComputeProcessGrid.ItemsSource = rows;
-        if (selectedPid.HasValue && selectedPid.Value > 0)
+
+        if (_settings.GroupProcessesByApp && !string.IsNullOrEmpty(selectedName))
+        {
+            ComputeProcessGrid.SelectedItem = rows.FirstOrDefault(r => r.Name.Equals(selectedName, StringComparison.OrdinalIgnoreCase));
+        }
+        else if (selectedPid.HasValue && selectedPid.Value > 0)
         {
             ComputeProcessGrid.SelectedItem = rows.FirstOrDefault(r => r.Pid == selectedPid.Value);
         }
@@ -268,6 +340,7 @@ public partial class DashboardFlyoutWindow : Window
     private void UpdateHardwareTab(TelemetrySnapshot snap)
     {
         HwStatusText.Text = snap.Hardware.SensorStatusMessage;
+        HwDiskRwHeader.Text = $"磁盘 读 {Formatters.FormatSpeed(snap.Hardware.TotalDiskReadBps)} / 写 {Formatters.FormatSpeed(snap.Hardware.TotalDiskWriteBps)}";
         SensorsGrid.ItemsSource = snap.Hardware.AllSensors;
     }
 
@@ -281,9 +354,22 @@ public partial class DashboardFlyoutWindow : Window
         UpdateSnapshot(_latest);
     }
 
+    private void NetScope_Changed(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded) UpdateNetworkTab(_latest);
+    }
+
     private void NetFilter_Changed(object sender, RoutedEventArgs e)
     {
         if (IsLoaded) UpdateNetworkTab(_latest);
+    }
+
+    private void ComputeGroup_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        _settings.GroupProcessesByApp = ModeGroupApp.IsChecked == true;
+        _saveSettings();
+        UpdateComputeTab(_latest);
     }
 
     private void ComputeSort_Changed(object sender, RoutedEventArgs e)
@@ -295,6 +381,16 @@ public partial class DashboardFlyoutWindow : Window
     {
         if (PanelNetwork.Visibility == Visibility.Visible) UpdateNetworkTab(_latest);
         if (PanelCompute.Visibility == Visibility.Visible) UpdateComputeTab(_latest);
+    }
+
+    private void BtnResetTodayLedger_Click(object sender, RoutedEventArgs e)
+    {
+        var res = System.Windows.MessageBox.Show("确定要清空今日的流量账本统计吗？（不影响历史其他天）", "PrismMonitor", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (res == MessageBoxResult.Yes)
+        {
+            _ledger.ResetToday(DateTime.Now);
+            UpdateNetworkTab(_latest);
+        }
     }
 
     private void NetProcessGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -362,10 +458,32 @@ public partial class DashboardFlyoutWindow : Window
         if (_loadingSettingsUi) return;
         _settings.ShowFloatingPill = ChkShowPill.IsChecked == true;
         _settings.ShowTaskbarWidget = ChkShowTaskbar.IsChecked == true;
+        _settings.ShowGameHud = ChkShowGameHud.IsChecked == true;
         _settings.PillLocked = ChkLockPill.IsChecked == true;
         _settings.PillClickThrough = ChkClickThrough.IsChecked == true;
+
+        _settings.TbShowNetwork = ChkTbNet.IsChecked == true;
+        _settings.TbShowCpu = ChkTbCpu.IsChecked == true;
+        _settings.TbShowGpu = ChkTbGpu.IsChecked == true;
+        _settings.TbShowRam = ChkTbRam.IsChecked == true;
+        _settings.TbShowDiskOrFps = ChkTbExtra.IsChecked == true;
+
         _saveSettings();
         _applySettings();
+    }
+
+    private void SldTaskbarOffset_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loadingSettingsUi || TxtTbOffsetLabel == null) return;
+        _settings.TaskbarOffsetX = (int)Math.Round(SldTaskbarOffset.Value);
+        TxtTbOffsetLabel.Text = $"任务栏水平微调: {_settings.TaskbarOffsetX} px";
+        _saveSettings();
+        _applySettings();
+    }
+
+    private void BtnResetTbOffset_Click(object sender, RoutedEventArgs e)
+    {
+        SldTaskbarOffset.Value = 0;
     }
 
     private void CmbTaskbarAlign_SelectionChanged(object sender, SelectionChangedEventArgs e)

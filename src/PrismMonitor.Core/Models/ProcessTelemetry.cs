@@ -3,6 +3,7 @@ namespace PrismMonitor.Core.Models;
 public sealed class ProcessTelemetry
 {
     public int Pid { get; init; }
+    public int InstanceCount { get; init; } = 1;
     public string Name { get; init; } = string.Empty;
     public string ExecutablePath { get; init; } = string.Empty;
 

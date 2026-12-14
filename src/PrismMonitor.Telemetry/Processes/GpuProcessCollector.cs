@@ -31,6 +31,8 @@ public sealed class GpuProcessCollector : IDisposable
     private IntPtr _nvmlDevice = IntPtr.Zero;
     private string _nvmlName = string.Empty;
 
+    public bool IsNvmlAvailable => _nvmlAvailable;
+
     public GpuProcessCollector()
     {
         TryInitNvml();

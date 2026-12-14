@@ -9,6 +9,14 @@
     <SolidColorBrush x:Key="HoverBgBrush" Color="#140F172A" />
     <SolidColorBrush x:Key="SelectedBgBrush" Color="#290284C7" />
 
+    <SolidColorBrush x:Key="GridAltRowBrush" Color="#080F172A" />
+    <SolidColorBrush x:Key="SparklineGridBrush" Color="#1A0F172A" />
+    <SolidColorBrush x:Key="InputBgBrush" Color="#DDFFFFFF" />
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#2E0F172A" />
+    <SolidColorBrush x:Key="PopupBgBrush" Color="#F7FFFFFF" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#4D64748B" />
+    <SolidColorBrush x:Key="TaskbarHoverBgBrush" Color="#180F172A" />
+
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#0F172A" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#475569" />
     <SolidColorBrush x:Key="TextMutedBrush" Color="#64748B" />

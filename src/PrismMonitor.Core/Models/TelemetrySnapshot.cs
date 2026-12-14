@@ -14,6 +14,9 @@ public sealed class NetworkSummary
     public long SessionProxyUpBytes { get; init; }
     public long SessionProxyDownBytes { get; init; }
 
+    public long TodayDirectBytes { get; init; }
+    public long TodayProxyBytes { get; init; }
+
     public bool MihomoConnected { get; init; }
     public string MihomoVersion { get; init; } = string.Empty;
     public bool IsTunModeActive { get; init; }
@@ -65,6 +68,8 @@ public sealed class HardwareSummary
 
     public IReadOnlyList<GpuSummary> Gpus { get; init; } = Array.Empty<GpuSummary>();
     public IReadOnlyList<DiskTempSummary> Disks { get; init; } = Array.Empty<DiskTempSummary>();
+    public double TotalDiskReadBps { get; init; }
+    public double TotalDiskWriteBps { get; init; }
     public IReadOnlyList<SensorItem> AllSensors { get; init; } = Array.Empty<SensorItem>();
 
     public bool IsElevated { get; init; }

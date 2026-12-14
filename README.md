@@ -1,25 +1,28 @@
 # PrismMonitor
 
-A lightweight, native **Windows 11** system monitor built with **C# (.NET 8) + WPF** (Fluent Glass UI), designed for low memory footprint (~43 MB WorkingSet) and rich per-process telemetry.
+A lightweight, native **Windows 11** system monitor built with **C# (.NET 8) + WPF** (Fluent Glass UI), designed for low background CPU/memory overhead and rich per-process telemetry.
 
 ## Features
 
-- **Per-Process Network Split (Direct vs. Proxy)**
+- **Per-Process Network Split (Direct vs. Proxy) + Persistent Daily Ledger**
   - Integrates natively with **Clash Verge / Mihomo** (`\\.\pipe\verge-mihomo-*`) + Windows `GetExtendedTcpTable`/`GetExtendedUdpTable` port-to-PID mapping + Windows Kernel ETW (`NetworkTCPIP`).
+  - Baseline connection seeding + `start` timestamp filtering eliminates first-poll spikes when connecting or reconnecting to Mihomo.
   - Works in both **System Proxy** and **TUN** modes without double-counting the proxy core (`verge-mihomo`).
-  - Splits every application's upload/download speed and session total into **Direct (普通直连)** and **Proxy (梯子流量)**, with live connection drill-down (host, rule, outbound node).
+  - Splits every application's upload/download speed and cumulative traffic into **Direct (普通直连)** and **Proxy (梯子流量)**, with live connection drill-down (host, rule, outbound node) and a persistent 14-day local traffic ledger (`Session` / `Today` / `Last 7 Days`).
 - **Per-Process CPU, RAM, GPU & VRAM**
-  - Per-process CPU%, Working Set & Private Memory.
+  - Task-Manager-accurate system CPU% via Win32 `GetSystemTimes` + per-process CPU%, Working Set & Private Memory, with **Group by App** (default) or **Expand by PID** toggle.
   - Per-process GPU% (3D / Copy / VideoDecode) and Dedicated/Shared VRAM via native Windows PDH (`PdhAddEnglishCounterW`, locale-independent) across both dedicated NVIDIA GPUs and integrated GPUs.
   - Real-time NVIDIA GPU temperature, load, VRAM, power draw, and core clock via `nvml.dll`.
-- **Zero-Injection Real-Time FPS**
+  - Adaptive background sampling cadence (1s when dashboard is open, 4s when minimized) to keep idle CPU & RAM minimal.
+- **Zero-Injection Real-Time FPS & Optional Game HUD**
   - Measures foreground app **FPS**, **1% Low FPS**, and **frametime (ms)** via Windows ETW (`Microsoft-Windows-DXGI` / `D3D9`) without DLL injection.
-- **CPU, GPU & NVMe SSD Temperatures**
-  - Integrates `LibreHardwareMonitorLib` (with modern signed `PawnIO` driver support) for AMD/Intel CPU package temperatures and NVMe SSD temperatures.
-- **Three Display Modes (Independently Toggleable)**
+  - Optional click-through **Game HUD** overlay toggled globally with **`Alt+F12`**.
+- **CPU, GPU, NVMe Temperatures & Disk Throughput**
+  - Integrates `LibreHardwareMonitorLib` (with modern signed `PawnIO` driver support) for AMD/Intel CPU package temperatures and NVMe SSD temperatures, plus real-time disk read/write throughput (MB/s) and 3-color temperature alerts (`75°C` / `88°C`).
+- **Three Desktop Display Modes (Independently Toggleable)**
   1. **Floating Desktop Pill**: Compact frosted-glass capsule with edge snapping, position lock, and click-through mode.
-  2. **Windows 11 Taskbar Embedded Bar**: Docks cleanly next to the system tray (or taskbar left), adapts to light/dark taskbar themes, and auto-hides in fullscreen apps.
-  3. **Bento Dashboard Flyout**: 60s dual-series sparklines, Network & Proxy split inspector, Compute & RAM manager, and Hardware Sensors & Settings.
+  2. **Windows 11 Taskbar Embedded Bar**: Fixed-width zero-jitter columns, customizable visible metrics, horizontal pixel offset slider, light/dark taskbar auto-contrast, hover highlight, and fullscreen auto-hide.
+  3. **Bento Dashboard Flyout**: Dual-theme Fluent Glass UI (`DarkGlass` & `LightGlass`) with 60s dual-series sparklines + peak readouts, Network & Proxy split ledger, Compute & RAM app manager, and Hardware Sensors & Settings.
 
 ## Project Structure
 
@@ -27,11 +30,11 @@ A lightweight, native **Windows 11** system monitor built with **C# (.NET 8) + W
 PrismMonitor/
 ├── PrismMonitor.sln
 ├── src/
-│   ├── PrismMonitor.Core/        # Snapshot models, SettingsStore, RingBuffer, Formatters
+│   ├── PrismMonitor.Core/        # Snapshot models, TrafficLedgerStore, ProcessAggregator, SettingsStore
 │   ├── PrismMonitor.Telemetry/   # Mihomo pipe, ETW Net/FPS, TrafficFusionEngine, PDH/NVML, LHM
-│   └── PrismMonitor.App/         # Native WPF Fluent Glass UI, TaskbarEmbedder, Tray & CLI --self-test
+│   └── PrismMonitor.App/         # Native WPF Fluent Glass UI, TaskbarEmbedder, GameHUD, IPC & --self-test
 └── tests/
-    └── PrismMonitor.Tests/       # xUnit tests (TrafficFusionEngine, MihomoParser, FPS, Formatters)
+    └── PrismMonitor.Tests/       # xUnit tests (TrafficFusionEngine, MihomoParser, Ledger, Aggregator, FPS)
 ```
 
 ## Build, Test & Publish

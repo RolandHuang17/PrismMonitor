@@ -14,6 +14,7 @@ public sealed class TaskbarEmbedder : IDisposable
     private readonly uint _taskbarCreatedMsg;
     private HwndSource? _hwndSource;
     private TaskbarAlignmentMode _alignment = TaskbarAlignmentMode.TrayLeft;
+    private int _offsetXDip;
     private bool _enabled;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -65,9 +66,10 @@ public sealed class TaskbarEmbedder : IDisposable
         _syncTimer.Tick += (_, _) => Reposition();
     }
 
-    public void Attach(TaskbarAlignmentMode alignment)
+    public void Attach(TaskbarAlignmentMode alignment, int offsetXDip = 0)
     {
         _alignment = alignment;
+        _offsetXDip = offsetXDip;
         _enabled = true;
 
         var hwnd = new WindowInteropHelper(_widgetWindow).Handle;
@@ -90,9 +92,10 @@ public sealed class TaskbarEmbedder : IDisposable
             _widgetWindow.Hide();
     }
 
-    public void UpdateAlignment(TaskbarAlignmentMode alignment)
+    public void UpdateAlignment(TaskbarAlignmentMode alignment, int offsetXDip = 0)
     {
         _alignment = alignment;
+        _offsetXDip = offsetXDip;
         if (_enabled) Reposition();
     }
 
@@ -157,6 +160,7 @@ public sealed class TaskbarEmbedder : IDisposable
             }
         }
 
+        targetLeftPx += (int)Math.Round(_offsetXDip * scaleX);
         targetLeftPx = Math.Max(tbRect.Left + 4, Math.Min(targetLeftPx, tbRect.Right - widgetWidthPx - 4));
         int targetTopPx = tbRect.Top + (tbRect.Height - widgetHeightPx) / 2;
 

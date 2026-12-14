@@ -18,6 +18,10 @@ public sealed class TrafficFusionInput
 public sealed class TrafficFusionResult
 {
     public NetworkSummary Summary { get; init; } = new();
+    public long DeltaDirectUpBytes { get; init; }
+    public long DeltaDirectDownBytes { get; init; }
+    public long DeltaProxyUpBytes { get; init; }
+    public long DeltaProxyDownBytes { get; init; }
     public IReadOnlyDictionary<string, ProcessTrafficBreakdown> ProcessTraffics { get; init; }
         = new Dictionary<string, ProcessTrafficBreakdown>(StringComparer.OrdinalIgnoreCase);
 }
@@ -32,6 +36,10 @@ public sealed class ProcessTrafficBreakdown
     public double DirectDownBps { get; init; }
     public double ProxyUpBps { get; init; }
     public double ProxyDownBps { get; init; }
+    public long DeltaDirectUpBytes { get; init; }
+    public long DeltaDirectDownBytes { get; init; }
+    public long DeltaProxyUpBytes { get; init; }
+    public long DeltaProxyDownBytes { get; init; }
     public long SessionDirectBytes { get; init; }
     public long SessionProxyBytes { get; init; }
     public string TopProxyNode { get; init; } = string.Empty;
@@ -194,6 +202,10 @@ public sealed class TrafficFusionEngine
                 DirectDownBps = v.DirectDown / dt,
                 ProxyUpBps = v.ProxyUp / dt,
                 ProxyDownBps = v.ProxyDown / dt,
+                DeltaDirectUpBytes = v.DirectUp,
+                DeltaDirectDownBytes = v.DirectDown,
+                DeltaProxyUpBytes = v.ProxyUp,
+                DeltaProxyDownBytes = v.ProxyDown,
                 SessionDirectBytes = newTot.Item1,
                 SessionProxyBytes = newTot.Item2,
                 TopProxyNode = v.TopNode,
@@ -229,6 +241,10 @@ public sealed class TrafficFusionEngine
         return new TrafficFusionResult
         {
             Summary = summary,
+            DeltaDirectUpBytes = totalDirectUpBytes,
+            DeltaDirectDownBytes = totalDirectDownBytes,
+            DeltaProxyUpBytes = totalProxyUpBytes,
+            DeltaProxyDownBytes = totalProxyDownBytes,
             ProcessTraffics = breakdowns
         };
     }

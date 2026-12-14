@@ -43,11 +43,26 @@ public sealed class NetworkProcessRow
         ActiveProxyConnCount = p.ActiveProxyConnCount,
         IsProxyCore = p.IsProxyCore
     };
+
+    public static NetworkProcessRow FromLedger(AppLedgerSummaryItem item) => new()
+    {
+        Pid = 0,
+        Name = item.AppName,
+        ExecutablePath = item.ExecutablePath,
+        DirectDownBps = 0,
+        DirectUpBps = 0,
+        ProxyDownBps = 0,
+        ProxyUpBps = 0,
+        SessionDirectBytes = item.TotalDirectBytes,
+        SessionProxyBytes = item.TotalProxyBytes,
+        TopProxyNode = item.LastProxyNode
+    };
 }
 
 public sealed class ComputeProcessRow
 {
     public int Pid { get; init; }
+    public int InstanceCount { get; init; } = 1;
     public string Name { get; init; } = string.Empty;
     public string ExecutablePath { get; init; } = string.Empty;
     public ImageSource? Icon => ProcessIconCache.GetIcon(ExecutablePath);
@@ -59,6 +74,8 @@ public sealed class ComputeProcessRow
     public long GpuDedicatedBytes { get; init; }
     public string GpuEngineSummary { get; init; } = string.Empty;
 
+    public string DisplayName => InstanceCount > 1 ? $"{Name} ({InstanceCount})" : Name;
+    public string PidText => InstanceCount > 1 ? $"{InstanceCount} 个" : Pid.ToString();
     public string CpuText => $"{CpuPercent:0.0}%";
     public string WorkingSetText => Formatters.FormatBytes(WorkingSetBytes);
     public string PrivateText => Formatters.FormatBytes(PrivateBytes);
@@ -68,6 +85,7 @@ public sealed class ComputeProcessRow
     public static ComputeProcessRow From(ProcessTelemetry p) => new()
     {
         Pid = p.Pid,
+        InstanceCount = p.InstanceCount,
         Name = p.Name,
         ExecutablePath = p.ExecutablePath,
         CpuPercent = p.CpuPercent,

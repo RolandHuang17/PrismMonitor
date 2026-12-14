@@ -52,15 +52,18 @@ public partial class FloatingPillWindow : Window
 
         CpuText.Text = Formatters.FormatPercent(snap.Hardware.CpuUsagePercent);
         CpuTempText.Text = snap.Hardware.CpuTempC.HasValue ? Formatters.FormatTemp(snap.Hardware.CpuTempC) : string.Empty;
+        CpuTempText.Foreground = MetricColors.GetTempBrush(snap.Hardware.CpuTempC, "TextSecondaryBrush");
 
         var dGpu = snap.Hardware.Gpus.FirstOrDefault(g => g.IsDedicated) ?? snap.Hardware.Gpus.FirstOrDefault();
         GpuText.Text = dGpu != null ? Formatters.FormatPercent(dGpu.UsagePercent) : "--%";
         GpuTempText.Text = dGpu?.TempC.HasValue == true ? Formatters.FormatTemp(dGpu.TempC) : string.Empty;
+        GpuTempText.Foreground = MetricColors.GetTempBrush(dGpu?.TempC, "TextSecondaryBrush");
 
         RamText.Text = Formatters.FormatPercent(snap.Hardware.RamUsagePercent);
 
         var maxDiskTemp = snap.Hardware.Disks.Where(d => d.TempC.HasValue).Select(d => d.TempC!.Value).DefaultIfEmpty(0).Max();
         DiskTempText.Text = maxDiskTemp > 0 ? $"SSD {maxDiskTemp:0}°C" : string.Empty;
+        DiskTempText.Foreground = MetricColors.GetTempBrush(maxDiskTemp > 0 ? maxDiskTemp : null, "TextSecondaryBrush");
 
         if (snap.Fps.IsActive && snap.Fps.CurrentFps > 0)
         {

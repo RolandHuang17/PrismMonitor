@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using MediaColor = System.Windows.Media.Color;
@@ -27,6 +28,20 @@ public sealed class SparklineCanvas : FrameworkElement
     public static readonly DependencyProperty FixedMaxProperty = DependencyProperty.Register(
         nameof(FixedMax), typeof(double?), typeof(SparklineCanvas),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty GridBrushProperty = DependencyProperty.Register(
+        nameof(GridBrush), typeof(MediaBrush), typeof(SparklineCanvas),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty PeakLabelProperty = DependencyProperty.Register(
+        nameof(PeakLabel), typeof(string), typeof(SparklineCanvas),
+        new FrameworkPropertyMetadata(string.Empty, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty PeakLabelBrushProperty = DependencyProperty.Register(
+        nameof(PeakLabelBrush), typeof(MediaBrush), typeof(SparklineCanvas),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    private static readonly Typeface MonoTypeface = new("Cascadia Mono, Consolas");
 
     public IReadOnlyList<double>? PrimaryValues
     {
@@ -58,6 +73,24 @@ public sealed class SparklineCanvas : FrameworkElement
         set => SetValue(FixedMaxProperty, value);
     }
 
+    public MediaBrush? GridBrush
+    {
+        get => (MediaBrush?)GetValue(GridBrushProperty);
+        set => SetValue(GridBrushProperty, value);
+    }
+
+    public string PeakLabel
+    {
+        get => (string)GetValue(PeakLabelProperty);
+        set => SetValue(PeakLabelProperty, value);
+    }
+
+    public MediaBrush? PeakLabelBrush
+    {
+        get => (MediaBrush?)GetValue(PeakLabelBrushProperty);
+        set => SetValue(PeakLabelBrushProperty, value);
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
@@ -86,8 +119,8 @@ public sealed class SparklineCanvas : FrameworkElement
             maxVal *= 1.12;
         }
 
-        // Subtle baseline grid
-        var gridPen = new MediaPen(new SolidColorBrush(MediaColor.FromArgb(22, 255, 255, 255)), 1);
+        var gBrush = GridBrush ?? new SolidColorBrush(MediaColor.FromArgb(24, 148, 163, 184));
+        var gridPen = new MediaPen(gBrush, 1);
         gridPen.Freeze();
         dc.DrawLine(gridPen, new System.Windows.Point(0, h * 0.5), new System.Windows.Point(w, h * 0.5));
 
@@ -96,6 +129,21 @@ public sealed class SparklineCanvas : FrameworkElement
 
         if (p2 != null && p2.Count >= 2)
             DrawSeries(dc, p2, w, h, maxVal, SecondaryColor);
+
+        if (!string.IsNullOrEmpty(PeakLabel))
+        {
+            var labelBrush = PeakLabelBrush ?? gBrush;
+            double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            var ft = new FormattedText(
+                PeakLabel,
+                CultureInfo.InvariantCulture,
+                System.Windows.FlowDirection.LeftToRight,
+                MonoTypeface,
+                10,
+                labelBrush,
+                dpi);
+            dc.DrawText(ft, new System.Windows.Point(Math.Max(2, w - ft.Width - 4), 2));
+        }
     }
 
     private static void DrawSeries(DrawingContext dc, IReadOnlyList<double> values, double w, double h, double maxVal, MediaColor color)
@@ -113,7 +161,7 @@ public sealed class SparklineCanvas : FrameworkElement
             {
                 double x = i * stepX;
                 double norm = Math.Clamp(values[i] / maxVal, 0, 1);
-                double y = h - norm * (h - 4) - 2;
+                double y = h - norm * (h - 6) - 2;
                 var pt = new System.Windows.Point(x, y);
 
                 if (i == 0)

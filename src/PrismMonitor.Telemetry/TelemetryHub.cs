@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using PrismMonitor.Core.Models;
+using PrismMonitor.Core.Services;
 using PrismMonitor.Core.Utils;
 using PrismMonitor.Telemetry.Graphics;
 using PrismMonitor.Telemetry.Hardware;
@@ -19,10 +20,19 @@ public sealed class TelemetryHub : IDisposable
     private readonly EtwFpsCollector _fpsCollector;
     private readonly HardwareSensorCollector _sensorCollector = new();
 
-    public TelemetryHub(string etwSessionSuffix = "")
+    private List<ProcessResourceSample> _cachedProcSamples = new();
+    private Dictionary<int, ProcessGpuSample> _cachedGpuPerPid = new();
+    private List<GpuSummary> _cachedGpuSummaries = new();
+    private DateTime _lastHeavyProcSampleUtc = DateTime.MinValue;
+
+    public TrafficLedgerStore Ledger { get; }
+    public volatile bool HighFrequencyDetailMode;
+
+    public TelemetryHub(string etwSessionSuffix = "", string? customLedgerPath = null)
     {
         _etwNet = new EtwNetworkCollector(etwSessionSuffix);
         _fpsCollector = new EtwFpsCollector(etwSessionSuffix);
+        Ledger = new TrafficLedgerStore(customLedgerPath);
     }
 
     private readonly RingBuffer<double> _directDownHist = new(60);
@@ -54,11 +64,13 @@ public sealed class TelemetryHub : IDisposable
 
         // Prime initial deltas
         _nicCollector.SampleDelta();
-        _processCollector.SampleAll();
+        _processCollector.SampleSystemCpuPercent();
+        var (initProcs, _) = _processCollector.SampleAll();
+        _cachedProcSamples = initProcs;
 
         _etwNet.Start();
         _fpsCollector.Start();
-        _sensorCollector.Start();
+        _sensorCollector.Start(includeGpuInLhm: !_gpuCollector.IsNvmlAvailable);
 
         _cts = new CancellationTokenSource();
         _loopTask = Task.Run(() => RunLoopAsync(_cts.Token));
@@ -69,12 +81,30 @@ public sealed class TelemetryHub : IDisposable
         double dt = Math.Max(0.25, _tickWatch.Elapsed.TotalSeconds);
         _tickWatch.Restart();
 
-        // 1. Collect CPU/RAM per-process + system RAM
-        var (procSamples, totalCpu) = _processCollector.SampleAll();
+        // 1. Fast 1Hz system CPU% (GetSystemTimes) & RAM
+        double totalCpu = _processCollector.SampleSystemCpuPercent();
         var (ramUsed, ramTotal) = _processCollector.GetSystemMemory();
 
-        // 2. Collect GPU per-process + NVML
-        var (gpuPerPid, gpuSummaries) = _gpuCollector.Collect();
+        // 2. Heavy per-process enumeration + PDH wildcard GPU: 1s when dashboard open, 4s when minimized/background
+        bool runHeavySample = HighFrequencyDetailMode ||
+                              _lastHeavyProcSampleUtc == DateTime.MinValue ||
+                              (DateTime.UtcNow - _lastHeavyProcSampleUtc) >= TimeSpan.FromSeconds(4.0);
+
+        if (runHeavySample)
+        {
+            var (procSamples, _) = _processCollector.SampleAll();
+            _cachedProcSamples = procSamples;
+            var (gpuPerPid, gpuSummaries) = _gpuCollector.Collect();
+            _cachedGpuPerPid = gpuPerPid;
+            _cachedGpuSummaries = gpuSummaries;
+            _lastHeavyProcSampleUtc = DateTime.UtcNow;
+        }
+        else if (_gpuCollector.IsNvmlAvailable)
+        {
+            // Keep top-level NVML GPU temp/load/VRAM fresh at 1Hz without expensive PDH wildcard walk
+            var (_, gpuSummaries) = _gpuCollector.Collect();
+            if (gpuSummaries.Count > 0) _cachedGpuSummaries = gpuSummaries;
+        }
 
         // 3. Collect Mihomo + ETW Network + NIC ground truth
         var mihomoTask = _mihomo.PollAsync(dt, _processCollector.ResolvePid, ct);
@@ -95,15 +125,55 @@ public sealed class TelemetryHub : IDisposable
             PidResolver = _processCollector.ResolvePid
         });
 
+        // Record persistent daily traffic ledger
+        var nowLocal = DateTime.Now;
+        Ledger.RecordDeltas(
+            nowLocal,
+            fusion.DeltaDirectUpBytes,
+            fusion.DeltaDirectDownBytes,
+            fusion.DeltaProxyUpBytes,
+            fusion.DeltaProxyDownBytes,
+            fusion.ProcessTraffics.Values.Select(p => (
+                p.Name,
+                p.ExecutablePath,
+                p.DeltaDirectUpBytes,
+                p.DeltaDirectDownBytes,
+                p.DeltaProxyUpBytes,
+                p.DeltaProxyDownBytes,
+                p.TopProxyNode)));
+
+        var todayLedger = Ledger.GetSummary(nowLocal, 1);
+        var netSummary = new NetworkSummary
+        {
+            TotalUpBps = fusion.Summary.TotalUpBps,
+            TotalDownBps = fusion.Summary.TotalDownBps,
+            DirectUpBps = fusion.Summary.DirectUpBps,
+            DirectDownBps = fusion.Summary.DirectDownBps,
+            ProxyUpBps = fusion.Summary.ProxyUpBps,
+            ProxyDownBps = fusion.Summary.ProxyDownBps,
+            SessionDirectUpBytes = fusion.Summary.SessionDirectUpBytes,
+            SessionDirectDownBytes = fusion.Summary.SessionDirectDownBytes,
+            SessionProxyUpBytes = fusion.Summary.SessionProxyUpBytes,
+            SessionProxyDownBytes = fusion.Summary.SessionProxyDownBytes,
+            TodayDirectBytes = todayLedger.TotalDirectBytes,
+            TodayProxyBytes = todayLedger.TotalProxyBytes,
+            MihomoConnected = fusion.Summary.MihomoConnected,
+            MihomoVersion = fusion.Summary.MihomoVersion,
+            IsTunModeActive = fusion.Summary.IsTunModeActive,
+            EtwNetworkAvailable = fusion.Summary.EtwNetworkAvailable,
+            ActiveAdapterName = fusion.Summary.ActiveAdapterName
+        };
+
         // 4. Collect FPS
         var fps = _fpsCollector.Sample(_processCollector.ResolvePid);
 
-        // 5. Collect Hardware Temperatures (CPU / Disks / iGPU)
+        // 5. Collect Hardware Temperatures + Disk R/W throughput
         var sensors = _sensorCollector.Collect();
-        var enrichedGpus = EnrichGpuSummaries(gpuSummaries, sensors);
+        var (diskReadBps, diskWriteBps) = _sensorCollector.SampleDiskThroughput();
+        var enrichedGpus = EnrichGpuSummaries(_cachedGpuSummaries, sensors);
 
         // 6. Merge all per-process telemetry cleanly
-        var mergedProcesses = MergeProcesses(procSamples, gpuPerPid, fusion.ProcessTraffics);
+        var mergedProcesses = MergeProcesses(_cachedProcSamples, _cachedGpuPerPid, fusion.ProcessTraffics);
 
         // 7. Update 60s history buffers
         double topGpuLoad = enrichedGpus.FirstOrDefault(g => g.IsDedicated)?.UsagePercent
@@ -111,8 +181,8 @@ public sealed class TelemetryHub : IDisposable
                             ?? 0;
         double topGpuTemp = enrichedGpus.FirstOrDefault(g => g.TempC.HasValue)?.TempC ?? 0;
 
-        _directDownHist.Add(fusion.Summary.DirectDownBps);
-        _proxyDownHist.Add(fusion.Summary.ProxyDownBps);
+        _directDownHist.Add(netSummary.DirectDownBps);
+        _proxyDownHist.Add(netSummary.ProxyDownBps);
         _cpuHist.Add(totalCpu);
         _gpuHist.Add(topGpuLoad);
         _cpuTempHist.Add(sensors.CpuTempC ?? 0);
@@ -121,8 +191,8 @@ public sealed class TelemetryHub : IDisposable
 
         var snapshot = new TelemetrySnapshot
         {
-            Timestamp = DateTime.Now,
-            Network = fusion.Summary,
+            Timestamp = nowLocal,
+            Network = netSummary,
             Hardware = new HardwareSummary
             {
                 CpuName = sensors.CpuName,
@@ -133,6 +203,8 @@ public sealed class TelemetryHub : IDisposable
                 RamTotalBytes = ramTotal,
                 Gpus = enrichedGpus,
                 Disks = sensors.Disks,
+                TotalDiskReadBps = diskReadBps,
+                TotalDiskWriteBps = diskWriteBps,
                 AllSensors = sensors.AllSensors,
                 IsElevated = sensors.IsElevated,
                 IsPawnIoInstalled = sensors.IsPawnIoInstalled,
@@ -323,6 +395,7 @@ public sealed class TelemetryHub : IDisposable
         _cts?.Cancel();
         try { _loopTask?.Wait(1000); } catch { }
         _cts?.Dispose();
+        Ledger.Dispose();
         _mihomo.Dispose();
         _etwNet.Dispose();
         _gpuCollector.Dispose();
