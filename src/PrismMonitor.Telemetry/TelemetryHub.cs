@@ -94,16 +94,24 @@ public sealed class TelemetryHub : IDisposable
         {
             var (procSamples, _) = _processCollector.SampleAll();
             _cachedProcSamples = procSamples;
-            var (gpuPerPid, gpuSummaries) = _gpuCollector.Collect();
+            var (gpuPerPid, gpuSummaries) = _gpuCollector.CollectFullWithPdh();
             _cachedGpuPerPid = gpuPerPid;
             _cachedGpuSummaries = gpuSummaries;
             _lastHeavyProcSampleUtc = DateTime.UtcNow;
         }
         else if (_gpuCollector.IsNvmlAvailable)
         {
-            // Keep top-level NVML GPU temp/load/VRAM fresh at 1Hz without expensive PDH wildcard walk
-            var (_, gpuSummaries) = _gpuCollector.Collect();
-            if (gpuSummaries.Count > 0) _cachedGpuSummaries = gpuSummaries;
+            // Keep top-level NVML GPU temp/load/VRAM fresh at 1Hz with ~0.03ms and zero PDH wildcard overhead
+            var nvml = _gpuCollector.CollectNvmlOnly();
+            if (nvml != null)
+            {
+                var updated = new List<GpuSummary>(_cachedGpuSummaries.Count + 1) { nvml };
+                foreach (var g in _cachedGpuSummaries)
+                {
+                    if (!g.IsDedicated) updated.Add(g);
+                }
+                _cachedGpuSummaries = updated;
+            }
         }
 
         // 3. Collect Mihomo + ETW Network + NIC ground truth

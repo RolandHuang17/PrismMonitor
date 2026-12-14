@@ -36,6 +36,7 @@ public sealed class AppSettings
     public bool TbShowDiskOrFps { get; set; } = true;
     public bool GroupProcessesByApp { get; set; } = true;
     public bool ShowGameHud { get; set; } = false;
+    public bool DashboardPinned { get; set; } = false;
     public double GameHudLeft { get; set; } = 18;
     public double GameHudTop { get; set; } = 18;
 

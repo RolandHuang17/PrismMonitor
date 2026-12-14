@@ -20,6 +20,9 @@ public partial class TaskbarWidgetWindow : Window
     private readonly Action _quitApp;
     private MediaBrush _defaultTextBrush = System.Windows.Media.Brushes.White;
     private MediaBrush _hoverBgBrush = System.Windows.Media.Brushes.Transparent;
+    private MediaBrush _idleBgBrush = System.Windows.Media.Brushes.Transparent;
+
+    public double DesiredWidthDip { get; private set; } = 344;
 
     public TaskbarWidgetWindow(
         AppSettings settings,
@@ -34,6 +37,11 @@ public partial class TaskbarWidgetWindow : Window
         _saveSettings = saveSettings;
         _applySettings = applySettings;
         _quitApp = quitApp;
+
+        var idle = new SolidColorBrush(MediaColor.FromArgb(1, 0, 0, 0));
+        idle.Freeze();
+        _idleBgBrush = idle;
+        RootBorder.Background = _idleBgBrush;
 
         Loaded += (_, _) =>
         {
@@ -67,62 +75,87 @@ public partial class TaskbarWidgetWindow : Window
         hBrush.Freeze();
         _hoverBgBrush = hBrush;
 
-        TbDirectText.Foreground = brush;
-        TbProxyText.Foreground = brush;
-        TbCpuText.Foreground = brush;
-        TbGpuText.Foreground = brush;
+        TbDirectDownText.Foreground = brush;
+        TbDirectUpText.Foreground = brush;
+        TbProxyDownText.Foreground = brush;
+        TbProxyUpText.Foreground = brush;
+        TbCpuLoadText.Foreground = brush;
+        TbCpuTempText.Foreground = brush;
+        TbGpuLoadText.Foreground = brush;
+        TbGpuTempText.Foreground = brush;
         TbRamText.Foreground = brush;
         TbExtraText.Foreground = brush;
     }
 
     public void ApplyColumnVisibility()
     {
-        ColNet.Visibility = _settings.TbShowNetwork ? Visibility.Visible : Visibility.Collapsed;
-        RowCpu.Visibility = _settings.TbShowCpu ? Visibility.Visible : Visibility.Collapsed;
-        RowGpu.Visibility = _settings.TbShowGpu ? Visibility.Visible : Visibility.Collapsed;
-        ColCompute.Visibility = (_settings.TbShowCpu || _settings.TbShowGpu) ? Visibility.Visible : Visibility.Collapsed;
+        bool showNet = _settings.TbShowNetwork;
+        bool showCpu = _settings.TbShowCpu;
+        bool showGpu = _settings.TbShowGpu;
+        bool showCompute = showCpu || showGpu;
+        bool showRam = _settings.TbShowRam;
+        bool showDiskFps = _settings.TbShowDiskOrFps;
+        bool showExtra = showRam || showDiskFps;
 
-        RowRam.Visibility = _settings.TbShowRam ? Visibility.Visible : Visibility.Collapsed;
-        RowDiskFps.Visibility = _settings.TbShowDiskOrFps ? Visibility.Visible : Visibility.Collapsed;
-        ColExtra.Visibility = (_settings.TbShowRam || _settings.TbShowDiskOrFps) ? Visibility.Visible : Visibility.Collapsed;
+        ColNet.Visibility = showNet ? Visibility.Visible : Visibility.Collapsed;
+        RowCpu.Visibility = showCpu ? Visibility.Visible : Visibility.Collapsed;
+        RowGpu.Visibility = showGpu ? Visibility.Visible : Visibility.Collapsed;
+        ColCompute.Visibility = showCompute ? Visibility.Visible : Visibility.Collapsed;
+
+        RowRam.Visibility = showRam ? Visibility.Visible : Visibility.Collapsed;
+        RowDiskFps.Visibility = showDiskFps ? Visibility.Visible : Visibility.Collapsed;
+        ColExtra.Visibility = showExtra ? Visibility.Visible : Visibility.Collapsed;
+
+        double totalW = 16; // Border horizontal padding (8 + 8)
+        int visibleCols = 0;
+        if (showNet) { totalW += 130; visibleCols++; }
+        if (showCompute) { totalW += 102; visibleCols++; }
+        if (showExtra) { totalW += 76; visibleCols++; }
+        if (visibleCols > 1) totalW += (visibleCols - 1) * 10;
+
+        ColNet.Margin = (showCompute || showExtra) ? new Thickness(0, 0, 10, 0) : new Thickness(0);
+        ColCompute.Margin = showExtra ? new Thickness(0, 0, 10, 0) : new Thickness(0);
+
+        DesiredWidthDip = Math.Max(80, totalW);
+        Width = DesiredWidthDip;
     }
 
     public void UpdateSnapshot(TelemetrySnapshot snap)
     {
-        TbDirectText.Text = $"↓{Formatters.FormatSpeedCompact(snap.Network.DirectDownBps),5} ↑{Formatters.FormatSpeedCompact(snap.Network.DirectUpBps),5}";
-        TbProxyText.Text = $"↓{Formatters.FormatSpeedCompact(snap.Network.ProxyDownBps),5} ↑{Formatters.FormatSpeedCompact(snap.Network.ProxyUpBps),5}";
+        TbDirectDownText.Text = Formatters.FormatSpeedCompact(snap.Network.DirectDownBps);
+        TbDirectUpText.Text = Formatters.FormatSpeedCompact(snap.Network.DirectUpBps);
+        TbProxyDownText.Text = Formatters.FormatSpeedCompact(snap.Network.ProxyDownBps);
+        TbProxyUpText.Text = Formatters.FormatSpeedCompact(snap.Network.ProxyUpBps);
 
-        string cpuTemp = snap.Hardware.CpuTempC.HasValue ? $"{snap.Hardware.CpuTempC.Value:0}°" : "--°";
-        TbCpuText.Text = $"{snap.Hardware.CpuUsagePercent,3:0}% {cpuTemp,3}";
-        TbCpuText.Foreground = GetTaskbarTempBrush(snap.Hardware.CpuTempC);
+        TbCpuLoadText.Text = $"{snap.Hardware.CpuUsagePercent:0}%";
+        TbCpuTempText.Text = snap.Hardware.CpuTempC.HasValue ? $"{snap.Hardware.CpuTempC.Value:0}°C" : "--°C";
+        TbCpuTempText.Foreground = GetTaskbarTempBrush(snap.Hardware.CpuTempC);
 
         var dGpu = snap.Hardware.Gpus.FirstOrDefault(g => g.IsDedicated) ?? snap.Hardware.Gpus.FirstOrDefault();
-        string gpuLoad = dGpu != null ? $"{dGpu.UsagePercent,3:0}%" : "--%";
-        string gpuTemp = dGpu?.TempC.HasValue == true ? $"{dGpu.TempC.Value:0}°" : "--°";
-        TbGpuText.Text = $"{gpuLoad} {gpuTemp,3}";
-        TbGpuText.Foreground = GetTaskbarTempBrush(dGpu?.TempC);
+        TbGpuLoadText.Text = dGpu != null ? $"{dGpu.UsagePercent:0}%" : "--%";
+        TbGpuTempText.Text = dGpu?.TempC.HasValue == true ? $"{dGpu.TempC.Value:0}°C" : "--°C";
+        TbGpuTempText.Foreground = GetTaskbarTempBrush(dGpu?.TempC);
 
-        TbRamText.Text = $"{snap.Hardware.RamUsagePercent,3:0}%";
+        TbRamText.Text = $"{snap.Hardware.RamUsagePercent:0}%";
 
         var maxDiskTemp = snap.Hardware.Disks.Where(d => d.TempC.HasValue).Select(d => d.TempC!.Value).DefaultIfEmpty(0).Max();
         if (snap.Fps.IsActive && snap.Fps.CurrentFps > 0)
         {
-            TbExtraLabel.Text = "FPS ";
+            TbExtraLabel.Text = "FPS";
             TbExtraText.Text = $"{snap.Fps.CurrentFps:0}";
             TbExtraText.Foreground = _defaultTextBrush;
         }
         else
         {
-            TbExtraLabel.Text = "SSD ";
+            TbExtraLabel.Text = "SSD";
             TbExtraText.Text = maxDiskTemp > 0 ? $"{maxDiskTemp:0}°C" : "--°C";
             TbExtraText.Foreground = GetTaskbarTempBrush(maxDiskTemp > 0 ? maxDiskTemp : null);
         }
 
-        // Rich tooltip for hover inspection
         string diskTip = snap.Hardware.Disks.Count > 0
             ? string.Join(" | ", snap.Hardware.Disks.Select(d => $"{d.Name}: {Formatters.FormatTemp(d.TempC)}"))
             : "SSD 温度未读出";
-        RootBorder.ToolTip = $"PrismMonitor · 点击展开仪表盘\n" +
+        RootBorder.ToolTip = $"PrismMonitor {AppVersionInfo.DisplayVersion} · 点击展开仪表盘\n" +
                              $"今日累计: 直连 {Formatters.FormatBytes(snap.Network.TodayDirectBytes)} | 梯子 {Formatters.FormatBytes(snap.Network.TodayProxyBytes)}\n" +
                              $"磁盘读写: 读 {Formatters.FormatSpeed(snap.Hardware.TotalDiskReadBps)} / 写 {Formatters.FormatSpeed(snap.Hardware.TotalDiskWriteBps)}\n" +
                              $"{diskTip}";
@@ -142,7 +175,7 @@ public partial class TaskbarWidgetWindow : Window
 
     private void Root_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        RootBorder.Background = new SolidColorBrush(MediaColor.FromArgb(1, 0, 0, 0));
+        RootBorder.Background = _idleBgBrush;
     }
 
     private void Root_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)

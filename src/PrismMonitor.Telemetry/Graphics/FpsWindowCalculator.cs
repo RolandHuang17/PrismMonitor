@@ -8,8 +8,24 @@ public readonly record struct FpsMetrics(
 
 public sealed class FpsWindowCalculator
 {
+    private static readonly HashSet<string> IgnoredDesktopShellApps = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "dwm",
+        "explorer",
+        "logioptionsmgr",
+        "logioptions",
+        "textinputhost",
+        "searchhost",
+        "shellexperiencehost",
+        "startmenuexperiencehost",
+        "widgetboard",
+        "widgets",
+        "prismmonitor.app"
+    };
+
     private readonly double _windowSeconds;
     private readonly Dictionary<int, Queue<double>> _timestampsByPid = new();
+    private readonly Dictionary<int, double> _lastTimestampByPid = new();
     private readonly object _lock = new();
 
     public FpsWindowCalculator(double windowSeconds = 2.0)
@@ -17,11 +33,30 @@ public sealed class FpsWindowCalculator
         _windowSeconds = Math.Max(0.5, windowSeconds);
     }
 
+    public static bool IsIgnoredApp(string? appName)
+    {
+        var norm = NormalizeAppName(appName);
+        return !string.IsNullOrEmpty(norm) && IgnoredDesktopShellApps.Contains(norm);
+    }
+
+    public static string NormalizeAppName(string? name)
+    {
+        var s = (name ?? string.Empty).Trim();
+        if (s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            s = s[..^4];
+        return s.ToLowerInvariant();
+    }
+
     public void RecordFrame(int pid, double timestampSeconds)
     {
         if (pid <= 0) return;
         lock (_lock)
         {
+            // Filter sub-0.5ms duplicate DXGI Present bursts from multi-swapchain compositors
+            if (_lastTimestampByPid.TryGetValue(pid, out double prevTs) && (timestampSeconds - prevTs) < 0.0005)
+                return;
+
+            _lastTimestampByPid[pid] = timestampSeconds;
             if (!_timestampsByPid.TryGetValue(pid, out var queue))
             {
                 queue = new Queue<double>(256);
@@ -36,93 +71,110 @@ public sealed class FpsWindowCalculator
     {
         lock (_lock)
         {
-            // Prune stale queues
-            foreach (var key in _timestampsByPid.Keys.ToArray())
-            {
-                var q = _timestampsByPid[key];
-                PruneOld(q, nowSeconds);
-                if (q.Count == 0) _timestampsByPid.Remove(key);
-            }
-
-            if (targetPid <= 0 || !_timestampsByPid.TryGetValue(targetPid, out var queue) || queue.Count < 2)
-            {
-                return new FpsMetrics(0, 0, 0, false);
-            }
-
-            var arr = queue.ToArray();
-            double span = arr[^1] - arr[0];
-            if (span <= 0.05)
+            PruneAll(nowSeconds);
+            if (targetPid <= 0 || !_timestampsByPid.TryGetValue(targetPid, out var queue))
                 return new FpsMetrics(0, 0, 0, false);
 
-            // If no frame arrived in the last 0.8s, rendering stopped
-            if (nowSeconds - arr[^1] > 0.8)
-                return new FpsMetrics(0, 0, 0, false);
-
-            int frameIntervals = arr.Length - 1;
-            double fps = frameIntervals / span;
-            double avgFrameMs = (span * 1000.0) / frameIntervals;
-
-            var deltas = new double[frameIntervals];
-            for (int i = 0; i < frameIntervals; i++)
-            {
-                deltas[i] = Math.Max(0.0001, arr[i + 1] - arr[i]);
-            }
-            Array.Sort(deltas);
-
-            int p99Index = Math.Min(deltas.Length - 1, (int)Math.Floor(deltas.Length * 0.99));
-            double p99FrameSec = deltas[p99Index];
-            double onePercentLow = p99FrameSec > 0 ? 1.0 / p99FrameSec : fps;
-
-            return new FpsMetrics(
-                Math.Round(fps, 1),
-                Math.Round(Math.Min(fps, onePercentLow), 1),
-                Math.Round(avgFrameMs, 2),
-                true);
+            return ComputeFromQueue(queue, nowSeconds);
         }
     }
 
-    public (int Pid, FpsMetrics Metrics) ComputeForForegroundOrMostActive(int foregroundPid, double nowSeconds)
+    public (int Pid, FpsMetrics Metrics) ComputeForForegroundApp(
+        int foregroundPid,
+        string foregroundAppName,
+        Func<int, string> pidNameResolver,
+        double nowSeconds)
     {
-        var fg = Compute(foregroundPid, nowSeconds);
-        if (fg.IsActive) return (foregroundPid, fg);
+        string fgNorm = NormalizeAppName(foregroundAppName);
+        if (IsIgnoredApp(fgNorm))
+            return (foregroundPid, new FpsMetrics(0, 0, 0, false));
 
         lock (_lock)
         {
-            int bestPid = 0;
-            int bestCount = 0;
-            foreach (var kv in _timestampsByPid)
+            PruneAll(nowSeconds);
+
+            if (foregroundPid > 0 && _timestampsByPid.TryGetValue(foregroundPid, out var fgQueue))
             {
-                PruneOld(kv.Value, nowSeconds);
-                if (kv.Value.Count > bestCount && kv.Value.Count >= 4)
-                {
-                    bestCount = kv.Value.Count;
-                    bestPid = kv.Key;
-                }
+                var fgMetrics = ComputeFromQueue(fgQueue, nowSeconds);
+                if (fgMetrics.IsActive)
+                    return (foregroundPid, fgMetrics);
             }
-            if (bestPid > 0)
+
+            // Check sibling PIDs of the SAME foreground application (e.g. Chrome/Edge GPU child process)
+            if (!string.IsNullOrEmpty(fgNorm))
             {
-                // Unlock before calling Compute (or compute inline)
-                var arr = _timestampsByPid[bestPid].ToArray();
-                if (arr.Length >= 2 && (nowSeconds - arr[^1]) <= 0.8)
+                int bestSiblingPid = 0;
+                int bestCount = 0;
+                foreach (var kv in _timestampsByPid)
                 {
-                    double span = arr[^1] - arr[0];
-                    if (span > 0.05)
+                    if (kv.Key == foregroundPid || kv.Value.Count < 4) continue;
+                    string procNorm = NormalizeAppName(pidNameResolver(kv.Key));
+                    if (procNorm == fgNorm && kv.Value.Count > bestCount)
                     {
-                        double fps = (arr.Length - 1) / span;
-                        double avgMs = (span * 1000.0) / (arr.Length - 1);
-                        var deltas = new double[arr.Length - 1];
-                        for (int i = 0; i < deltas.Length; i++)
-                            deltas[i] = Math.Max(0.0001, arr[i + 1] - arr[i]);
-                        Array.Sort(deltas);
-                        double p99 = deltas[Math.Min(deltas.Length - 1, (int)Math.Floor(deltas.Length * 0.99))];
-                        double low = p99 > 0 ? Math.Min(fps, 1.0 / p99) : fps;
-                        return (bestPid, new FpsMetrics(Math.Round(fps, 1), Math.Round(low, 1), Math.Round(avgMs, 2), true));
+                        bestCount = kv.Value.Count;
+                        bestSiblingPid = kv.Key;
                     }
+                }
+
+                if (bestSiblingPid > 0 && _timestampsByPid.TryGetValue(bestSiblingPid, out var sibQueue))
+                {
+                    var sibMetrics = ComputeFromQueue(sibQueue, nowSeconds);
+                    if (sibMetrics.IsActive)
+                        return (bestSiblingPid, sibMetrics);
                 }
             }
         }
 
         return (foregroundPid, new FpsMetrics(0, 0, 0, false));
+    }
+
+    private static FpsMetrics ComputeFromQueue(Queue<double> queue, double nowSeconds)
+    {
+        if (queue.Count < 2)
+            return new FpsMetrics(0, 0, 0, false);
+
+        var arr = queue.ToArray();
+        double span = arr[^1] - arr[0];
+        if (span <= 0.05)
+            return new FpsMetrics(0, 0, 0, false);
+
+        if (nowSeconds - arr[^1] > 0.8)
+            return new FpsMetrics(0, 0, 0, false);
+
+        int frameIntervals = arr.Length - 1;
+        double fps = frameIntervals / span;
+        double avgFrameMs = (span * 1000.0) / frameIntervals;
+
+        var deltas = new double[frameIntervals];
+        for (int i = 0; i < frameIntervals; i++)
+        {
+            deltas[i] = Math.Max(0.0005, arr[i + 1] - arr[i]);
+        }
+        Array.Sort(deltas);
+
+        int p99Index = Math.Min(deltas.Length - 1, (int)Math.Floor(deltas.Length * 0.99));
+        double p99FrameSec = deltas[p99Index];
+        double onePercentLow = p99FrameSec > 0 ? 1.0 / p99FrameSec : fps;
+
+        return new FpsMetrics(
+            Math.Round(fps, 1),
+            Math.Round(Math.Min(fps, onePercentLow), 1),
+            Math.Round(avgFrameMs, 2),
+            true);
+    }
+
+    private void PruneAll(double nowSeconds)
+    {
+        foreach (var key in _timestampsByPid.Keys.ToArray())
+        {
+            var q = _timestampsByPid[key];
+            PruneOld(q, nowSeconds);
+            if (q.Count == 0)
+            {
+                _timestampsByPid.Remove(key);
+                _lastTimestampByPid.Remove(key);
+            }
+        }
     }
 
     private void PruneOld(Queue<double> queue, double nowSeconds)

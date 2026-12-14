@@ -4,6 +4,8 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Forms;
@@ -11,6 +13,7 @@ using System.Windows.Interop;
 using PrismMonitor.App.Services;
 using PrismMonitor.App.Views;
 using PrismMonitor.Core.Models;
+using PrismMonitor.Core.Utils;
 using PrismMonitor.Telemetry;
 using Application = System.Windows.Application;
 
@@ -51,6 +54,9 @@ public partial class App : Application
     [DllImport("user32.dll")]
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -65,6 +71,13 @@ public partial class App : Application
             if (args.ExceptionObject is Exception ex)
                 LogCrash("UnhandledException", ex);
         };
+
+        if (e.Args.Any(a => a.Equals("--quit", StringComparison.OrdinalIgnoreCase)))
+        {
+            await SendIpcCommandAsync("QUIT");
+            Shutdown(0);
+            return;
+        }
 
         if (e.Args.Any(a => a.Equals("--self-test", StringComparison.OrdinalIgnoreCase)))
         {
@@ -92,7 +105,7 @@ public partial class App : Application
         _dashboardWindow = new DashboardFlyoutWindow(_settings, _hub.Ledger, SaveSettings, ApplyDisplaySettings, ToggleTheme, OnDashboardVisibilityChanged);
         _pillWindow = new FloatingPillWindow(_settings, OpenDashboardFromPill, SaveSettings, ToggleTheme, QuitApp);
         _taskbarWindow = new TaskbarWidgetWindow(_settings, OpenDashboardFromTaskbar, SaveSettings, ApplyDisplaySettings, QuitApp);
-        _taskbarEmbedder = new TaskbarEmbedder(_taskbarWindow);
+        _taskbarEmbedder = new TaskbarEmbedder(_taskbarWindow, () => _taskbarWindow.DesiredWidthDip);
         _gameHudWindow = new GameHudWindow(_settings);
 
         SetupTrayIcon();
@@ -177,7 +190,7 @@ public partial class App : Application
             {
                 try
                 {
-                    using var server = new NamedPipeServerStream(ControlPipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                    using var server = CreateControlPipeServer();
                     await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
                     using var reader = new StreamReader(server);
                     var cmd = (await reader.ReadLineAsync(ct).ConfigureAwait(false))?.Trim();
@@ -200,6 +213,29 @@ public partial class App : Application
                 }
             }
         }, ct);
+    }
+
+    private static NamedPipeServerStream CreateControlPipeServer()
+    {
+        try
+        {
+            var ps = new PipeSecurity();
+            var authSid = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
+            ps.AddAccessRule(new PipeAccessRule(authSid, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+            return NamedPipeServerStreamAcl.Create(
+                ControlPipeName,
+                PipeDirection.In,
+                1,
+                PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous,
+                0,
+                0,
+                ps);
+        }
+        catch
+        {
+            return new NamedPipeServerStream(ControlPipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        }
     }
 
     private static async Task SendIpcCommandAsync(string command)
@@ -229,6 +265,7 @@ public partial class App : Application
 
             var report = new
             {
+                version = AppVersionInfo.Version,
                 timestamp = snap.Timestamp,
                 elevated = snap.Hardware.IsElevated,
                 pawnIoInstalled = snap.Hardware.IsPawnIoInstalled,
@@ -429,7 +466,7 @@ public partial class App : Application
         _trayIcon = new NotifyIcon
         {
             Icon = _generatedTrayIcon,
-            Text = "PrismMonitor - 系统与代理分流监控",
+            Text = $"PrismMonitor {AppVersionInfo.DisplayVersion} - 系统与代理分流监控",
             Visible = true
         };
 
@@ -533,7 +570,14 @@ public partial class App : Application
         });
 
         IntPtr hIcon = bmp.GetHicon();
-        return (Icon)Icon.FromHandle(hIcon).Clone();
+        try
+        {
+            return (Icon)Icon.FromHandle(hIcon).Clone();
+        }
+        finally
+        {
+            DestroyIcon(hIcon);
+        }
     }
 
     private void QuitApp()

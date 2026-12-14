@@ -30,7 +30,6 @@ public class FpsWindowCalculatorTests
         for (int i = 0; i < 100; i++)
         {
             calc.RecordFrame(99, t);
-            // Inject a 50ms stutter at frame 50 (20 FPS dip)
             t += (i == 50) ? 0.050 : 0.00833;
         }
 
@@ -49,5 +48,61 @@ public class FpsWindowCalculatorTests
 
         var m = calc.Compute(55, 2.5);
         Assert.False(m.IsActive);
+    }
+
+    [Fact]
+    public void RecordFrame_FiltersSubHalfMsDuplicateBursts()
+    {
+        var calc = new FpsWindowCalculator(2.0);
+        double dt = 1.0 / 60.0;
+        for (int i = 0; i <= 60; i++)
+        {
+            double t = i * dt;
+            calc.RecordFrame(200, t);
+            // Duplicate multi-swapchain present 0.1ms later should be ignored
+            calc.RecordFrame(200, t + 0.0001);
+        }
+
+        var m = calc.Compute(200, 1.0);
+        Assert.True(m.IsActive);
+        Assert.InRange(m.CurrentFps, 59.0, 61.0);
+    }
+
+    [Fact]
+    public void ComputeForForegroundApp_IgnoresUnrelatedBackgroundTrayAppsAndMatchesSiblingPid()
+    {
+        var calc = new FpsWindowCalculator(2.0);
+        double dt = 1.0 / 120.0;
+        for (int i = 0; i <= 60; i++)
+        {
+            // Background LogiOptionsMgr rendering fast
+            calc.RecordFrame(300, i * dt);
+            // Chrome GPU child process rendering 60fps
+            if (i % 2 == 0)
+                calc.RecordFrame(401, i * dt);
+        }
+
+        string Resolve(int pid) => pid switch
+        {
+            300 => "LogiOptionsMgr",
+            400 => "chrome",
+            401 => "chrome.exe",
+            500 => "notepad",
+            _ => string.Empty
+        };
+
+        // Foreground notepad (idle) must NOT pick up LogiOptionsMgr!
+        var (_, notepadFps) = calc.ComputeForForegroundApp(500, "notepad", Resolve, 0.5);
+        Assert.False(notepadFps.IsActive);
+
+        // Foreground LogiOptionsMgr itself is ignored desktop shell/tray app
+        var (_, logiFps) = calc.ComputeForForegroundApp(300, "LogiOptionsMgr", Resolve, 0.5);
+        Assert.False(logiFps.IsActive);
+
+        // Foreground chrome main window PID 400 finds sibling GPU PID 401
+        var (matchedPid, chromeFps) = calc.ComputeForForegroundApp(400, "chrome", Resolve, 0.5);
+        Assert.True(chromeFps.IsActive);
+        Assert.Equal(401, matchedPid);
+        Assert.InRange(chromeFps.CurrentFps, 58.0, 62.0);
     }
 }

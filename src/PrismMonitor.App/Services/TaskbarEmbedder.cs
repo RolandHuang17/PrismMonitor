@@ -10,12 +10,18 @@ namespace PrismMonitor.App.Services;
 public sealed class TaskbarEmbedder : IDisposable
 {
     private readonly Window _widgetWindow;
+    private readonly Func<double> _getDesiredWidthDip;
     private readonly DispatcherTimer _syncTimer;
     private readonly uint _taskbarCreatedMsg;
     private HwndSource? _hwndSource;
     private TaskbarAlignmentMode _alignment = TaskbarAlignmentMode.TrayLeft;
     private int _offsetXDip;
     private bool _enabled;
+
+    private int _lastLeftPx = int.MinValue;
+    private int _lastTopPx = int.MinValue;
+    private int _lastWidthPx = int.MinValue;
+    private int _lastHeightPx = int.MinValue;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect
@@ -32,6 +38,7 @@ public sealed class TaskbarEmbedder : IDisposable
     private const uint SwpNoActivate = 0x0010;
     private const uint SwpNoMove = 0x0002;
     private const uint SwpNoSize = 0x0001;
+    private const uint GwHwndNext = 2;
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr FindWindow(string lpClassName, string? lpWindowName);
@@ -49,19 +56,23 @@ public sealed class TaskbarEmbedder : IDisposable
     private static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+    [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern uint RegisterWindowMessage(string lpString);
 
-    public TaskbarEmbedder(Window widgetWindow)
+    public TaskbarEmbedder(Window widgetWindow, Func<double> getDesiredWidthDip)
     {
         _widgetWindow = widgetWindow;
+        _getDesiredWidthDip = getDesiredWidthDip;
         _taskbarCreatedMsg = RegisterWindowMessage("TaskbarCreated");
 
         _syncTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(450)
+            Interval = TimeSpan.FromMilliseconds(300)
         };
         _syncTimer.Tick += (_, _) => Reposition();
     }
@@ -71,6 +82,7 @@ public sealed class TaskbarEmbedder : IDisposable
         _alignment = alignment;
         _offsetXDip = offsetXDip;
         _enabled = true;
+        InvalidateCache();
 
         var hwnd = new WindowInteropHelper(_widgetWindow).Handle;
         if (hwnd != IntPtr.Zero && _hwndSource == null)
@@ -88,6 +100,7 @@ public sealed class TaskbarEmbedder : IDisposable
     {
         _enabled = false;
         _syncTimer.Stop();
+        InvalidateCache();
         if (_widgetWindow.IsVisible)
             _widgetWindow.Hide();
     }
@@ -96,13 +109,23 @@ public sealed class TaskbarEmbedder : IDisposable
     {
         _alignment = alignment;
         _offsetXDip = offsetXDip;
+        InvalidateCache();
         if (_enabled) Reposition();
+    }
+
+    private void InvalidateCache()
+    {
+        _lastLeftPx = int.MinValue;
+        _lastTopPx = int.MinValue;
+        _lastWidthPx = int.MinValue;
+        _lastHeightPx = int.MinValue;
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == (int)_taskbarCreatedMsg && _enabled)
         {
+            InvalidateCache();
             Reposition();
         }
         return IntPtr.Zero;
@@ -120,43 +143,49 @@ public sealed class TaskbarEmbedder : IDisposable
         IntPtr taskbarHwnd = FindWindow("Shell_TrayWnd", null);
         if (taskbarHwnd == IntPtr.Zero || !IsWindowVisible(taskbarHwnd))
         {
-            if (_widgetWindow.IsVisible) _widgetWindow.Hide();
+            if (_widgetWindow.IsVisible)
+            {
+                _widgetWindow.Hide();
+                InvalidateCache();
+            }
             return;
         }
 
         if (!GetWindowRect(taskbarHwnd, out var tbRect) || tbRect.Height <= 0 || tbRect.Width <= 0)
             return;
 
-        // Check if foreground window covers the entire monitor (fullscreen game / video)
         if (IsFullscreenOnTaskbarMonitor(tbRect, taskbarHwnd))
         {
-            if (_widgetWindow.IsVisible) _widgetWindow.Hide();
+            if (_widgetWindow.IsVisible)
+            {
+                _widgetWindow.Hide();
+                InvalidateCache();
+            }
             return;
         }
 
         var dpi = VisualTreeHelper.GetDpi(_widgetWindow);
         double scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
-        double scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
 
-        double widgetWidthDip = _widgetWindow.ActualWidth > 40 ? _widgetWindow.ActualWidth : 300;
-        int widgetWidthPx = (int)Math.Ceiling(widgetWidthDip * scaleX);
+        double desiredWidthDip = Math.Max(80, _getDesiredWidthDip());
+        int widgetWidthPx = (int)Math.Round(desiredWidthDip * scaleX);
         int widgetHeightPx = Math.Max(36, tbRect.Height - 4);
 
         int targetLeftPx;
         if (_alignment == TaskbarAlignmentMode.TaskbarLeft)
         {
-            targetLeftPx = tbRect.Left + (int)(10 * scaleX);
+            targetLeftPx = tbRect.Left + (int)Math.Round(10 * scaleX);
         }
         else
         {
             IntPtr trayHwnd = FindWindowEx(taskbarHwnd, IntPtr.Zero, "TrayNotifyWnd", null);
             if (trayHwnd != IntPtr.Zero && GetWindowRect(trayHwnd, out var trayRect))
             {
-                targetLeftPx = trayRect.Left - widgetWidthPx - (int)(8 * scaleX);
+                targetLeftPx = trayRect.Left - widgetWidthPx - (int)Math.Round(8 * scaleX);
             }
             else
             {
-                targetLeftPx = tbRect.Right - widgetWidthPx - (int)(180 * scaleX);
+                targetLeftPx = tbRect.Right - widgetWidthPx - (int)Math.Round(180 * scaleX);
             }
         }
 
@@ -164,18 +193,46 @@ public sealed class TaskbarEmbedder : IDisposable
         targetLeftPx = Math.Max(tbRect.Left + 4, Math.Min(targetLeftPx, tbRect.Right - widgetWidthPx - 4));
         int targetTopPx = tbRect.Top + (tbRect.Height - widgetHeightPx) / 2;
 
-        _widgetWindow.Height = widgetHeightPx / scaleY;
-        _widgetWindow.Left = targetLeftPx / scaleX;
-        _widgetWindow.Top = targetTopPx / scaleY;
-
+        bool justShown = false;
         if (!_widgetWindow.IsVisible)
+        {
             _widgetWindow.Show();
+            justShown = true;
+        }
 
         var hwnd = new WindowInteropHelper(_widgetWindow).Handle;
-        if (hwnd != IntPtr.Zero)
+        if (hwnd == IntPtr.Zero) return;
+
+        bool rectChanged = justShown ||
+                           targetLeftPx != _lastLeftPx ||
+                           targetTopPx != _lastTopPx ||
+                           widgetWidthPx != _lastWidthPx ||
+                           widgetHeightPx != _lastHeightPx;
+
+        if (rectChanged)
+        {
+            SetWindowPos(hwnd, HwndTopmost, targetLeftPx, targetTopPx, widgetWidthPx, widgetHeightPx, SwpNoActivate);
+            _lastLeftPx = targetLeftPx;
+            _lastTopPx = targetTopPx;
+            _lastWidthPx = widgetWidthPx;
+            _lastHeightPx = widgetHeightPx;
+        }
+        else if (!IsStrictlyAboveTaskbar(hwnd, taskbarHwnd))
         {
             SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoActivate | SwpNoMove | SwpNoSize);
         }
+    }
+
+    private static bool IsStrictlyAboveTaskbar(IntPtr widgetHwnd, IntPtr taskbarHwnd)
+    {
+        IntPtr cur = widgetHwnd;
+        for (int i = 0; i < 32; i++)
+        {
+            cur = GetWindow(cur, GwHwndNext);
+            if (cur == IntPtr.Zero) return false;
+            if (cur == taskbarHwnd) return true;
+        }
+        return false;
     }
 
     private static bool IsFullscreenOnTaskbarMonitor(Rect tbRect, IntPtr taskbarHwnd)
@@ -184,7 +241,6 @@ public sealed class TaskbarEmbedder : IDisposable
         if (fg == IntPtr.Zero || fg == taskbarHwnd) return false;
         if (!GetWindowRect(fg, out var fgRect)) return false;
 
-        // Taskbar is typically at bottom of screen; if foreground window reaches below taskbar bottom or covers full screen height
         bool overlapsHorizontal = fgRect.Left <= tbRect.Left + 2 && fgRect.Right >= tbRect.Right - 2;
         bool coversTaskbarBottom = fgRect.Top <= 2 && fgRect.Bottom >= tbRect.Bottom - 2;
         return overlapsHorizontal && coversTaskbarBottom;

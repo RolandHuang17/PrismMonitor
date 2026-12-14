@@ -78,6 +78,44 @@ public sealed class GpuProcessCollector : IDisposable
     }
 
     public (Dictionary<int, ProcessGpuSample> PerProcess, List<GpuSummary> GpuSummaries) Collect()
+        => CollectFullWithPdh();
+
+    public GpuSummary? CollectNvmlOnly()
+    {
+        if (!_nvmlAvailable) return null;
+
+        double? temp = null, power = null, util = null;
+        long vramUsed = 0, vramTotal = 0;
+        int? clock = null;
+
+        if (NvmlNative.nvmlDeviceGetTemperature(_nvmlDevice, 0, out uint t) == 0)
+            temp = t;
+        if (NvmlNative.nvmlDeviceGetUtilizationRates(_nvmlDevice, out var u) == 0)
+            util = u.Gpu;
+        if (NvmlNative.nvmlDeviceGetMemoryInfo(_nvmlDevice, out var mem) == 0)
+        {
+            vramUsed = (long)mem.Used;
+            vramTotal = (long)mem.Total;
+        }
+        if (NvmlNative.nvmlDeviceGetPowerUsage(_nvmlDevice, out uint mw) == 0)
+            power = mw / 1000.0;
+        if (NvmlNative.nvmlDeviceGetClockInfo(_nvmlDevice, 0, out uint mhz) == 0)
+            clock = (int)mhz;
+
+        return new GpuSummary
+        {
+            Name = string.IsNullOrWhiteSpace(_nvmlName) ? "NVIDIA GPU" : _nvmlName,
+            IsDedicated = true,
+            UsagePercent = util ?? 0,
+            TempC = temp,
+            VramUsedBytes = vramUsed,
+            VramTotalBytes = vramTotal,
+            PowerW = power,
+            ClockMhz = clock
+        };
+    }
+
+    public (Dictionary<int, ProcessGpuSample> PerProcess, List<GpuSummary> GpuSummaries) CollectFullWithPdh()
     {
         var perPidEngine = new Dictionary<int, Dictionary<string, double>>();
         var perPidDedicated = new Dictionary<int, long>();
@@ -184,37 +222,10 @@ public sealed class GpuProcessCollector : IDisposable
         }
 
         var summaries = new List<GpuSummary>();
-        if (_nvmlAvailable)
+        var nvmlSummary = CollectNvmlOnly();
+        if (nvmlSummary != null)
         {
-            double? temp = null, power = null, util = null;
-            long vramUsed = 0, vramTotal = 0;
-            int? clock = null;
-
-            if (NvmlNative.nvmlDeviceGetTemperature(_nvmlDevice, 0, out uint t) == 0)
-                temp = t;
-            if (NvmlNative.nvmlDeviceGetUtilizationRates(_nvmlDevice, out var u) == 0)
-                util = u.Gpu;
-            if (NvmlNative.nvmlDeviceGetMemoryInfo(_nvmlDevice, out var mem) == 0)
-            {
-                vramUsed = (long)mem.Used;
-                vramTotal = (long)mem.Total;
-            }
-            if (NvmlNative.nvmlDeviceGetPowerUsage(_nvmlDevice, out uint mw) == 0)
-                power = mw / 1000.0;
-            if (NvmlNative.nvmlDeviceGetClockInfo(_nvmlDevice, 0, out uint mhz) == 0)
-                clock = (int)mhz;
-
-            summaries.Add(new GpuSummary
-            {
-                Name = string.IsNullOrWhiteSpace(_nvmlName) ? "NVIDIA GPU" : _nvmlName,
-                IsDedicated = true,
-                UsagePercent = util ?? 0,
-                TempC = temp,
-                VramUsedBytes = vramUsed,
-                VramTotalBytes = vramTotal,
-                PowerW = power,
-                ClockMhz = clock
-            });
+            summaries.Add(nvmlSummary);
         }
 
         // Also capture aggregate PDH load for iGPU / secondary adapter if multiple LUIDs active

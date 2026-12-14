@@ -103,9 +103,10 @@ public sealed class EtwFpsCollector : IDisposable
             GetWindowThreadProcessId(hwnd, out fgPid);
         }
 
+        var fgName = fgPid > 0 ? pidResolver(fgPid).Name : string.Empty;
+
         if (!IsAvailable)
         {
-            var fgName = fgPid > 0 ? pidResolver(fgPid).Name : string.Empty;
             return new FpsSummary
             {
                 ForegroundPid = fgPid,
@@ -115,8 +116,12 @@ public sealed class EtwFpsCollector : IDisposable
             };
         }
 
-        var (activePid, metrics) = _calculator.ComputeForForegroundOrMostActive(fgPid, _clock.Elapsed.TotalSeconds);
-        string procName = activePid > 0 ? pidResolver(activePid).Name : string.Empty;
+        var (activePid, metrics) = _calculator.ComputeForForegroundApp(
+            fgPid,
+            fgName,
+            pid => pidResolver(pid).Name,
+            _clock.Elapsed.TotalSeconds);
+        string procName = activePid > 0 ? pidResolver(activePid).Name : fgName;
 
         return new FpsSummary
         {

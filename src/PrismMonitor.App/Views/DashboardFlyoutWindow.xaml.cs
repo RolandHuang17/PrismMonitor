@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using PrismMonitor.App.Services;
 using PrismMonitor.App.ViewModels;
 using PrismMonitor.Core.Models;
@@ -23,6 +24,8 @@ public partial class DashboardFlyoutWindow : Window
     private TelemetrySnapshot _latest = new();
     private string? _selectedNetProcessKey;
     private bool _loadingSettingsUi;
+    private DateTime _lastShownUtc = DateTime.MinValue;
+    private bool _suppressAutoHide;
 
     public DashboardFlyoutWindow(
         AppSettings settings,
@@ -40,10 +43,21 @@ public partial class DashboardFlyoutWindow : Window
         _toggleTheme = toggleTheme;
         _onVisibilityChanged = onVisibilityChanged;
 
+        VersionBadgeText.Text = AppVersionInfo.DisplayVersion;
+        AboutVersionText.Text = $"版本：{AppVersionInfo.DisplayVersion}";
+        AboutPathText.Text = $"路径：{Environment.ProcessPath ?? string.Empty}";
+
         Loaded += (_, _) =>
         {
             WindowInteropEx.ApplyWin11RoundedCorners(this);
             SyncSettingsUi();
+        };
+
+        Deactivated += (_, _) =>
+        {
+            if (_settings.DashboardPinned || _suppressAutoHide || !IsVisible) return;
+            if ((DateTime.UtcNow - _lastShownUtc).TotalMilliseconds < 250) return;
+            Hide();
         };
 
         IsVisibleChanged += (_, _) => _onVisibilityChanged(IsVisible);
@@ -84,6 +98,8 @@ public partial class DashboardFlyoutWindow : Window
             ElevateButton.Visibility = isAdmin ? Visibility.Collapsed : Visibility.Visible;
             BtnElevateSettings.Visibility = isAdmin ? Visibility.Collapsed : Visibility.Visible;
 
+            UpdatePinButtonUi();
+
             bool autoStart = StartupTaskService.IsAutoStartTaskRegistered();
             BtnAutoStart.Content = autoStart ? "✓ 已开启高权限无弹窗开机自启（点击关闭）" : "配置高权限无弹窗开机自启 (计划任务)";
         }
@@ -91,6 +107,11 @@ public partial class DashboardFlyoutWindow : Window
         {
             _loadingSettingsUi = false;
         }
+    }
+
+    private void UpdatePinButtonUi()
+    {
+        PinButton.Content = _settings.DashboardPinned ? "📌 已置顶" : "📌 自动收起";
     }
 
     public void ShowNearAnchor(double? anchorLeftDip = null, double? anchorTopDip = null)
@@ -107,6 +128,7 @@ public partial class DashboardFlyoutWindow : Window
             Top = wa.Top + Math.Max(10, (wa.Height - Height) / 2);
         }
 
+        _lastShownUtc = DateTime.UtcNow;
         SyncSettingsUi();
         Show();
         Activate();
@@ -271,11 +293,14 @@ public partial class DashboardFlyoutWindow : Window
                 .ToList();
         }
 
-        NetProcessGrid.ItemsSource = rows;
-        if (!string.IsNullOrEmpty(selectedNetName))
+        PreserveScrollAndUpdate(NetProcessGrid, () =>
         {
-            NetProcessGrid.SelectedItem = rows.FirstOrDefault(r => r.Name.Equals(selectedNetName, StringComparison.OrdinalIgnoreCase));
-        }
+            NetProcessGrid.ItemsSource = rows;
+            if (!string.IsNullOrEmpty(selectedNetName))
+            {
+                NetProcessGrid.SelectedItem = rows.FirstOrDefault(r => r.Name.Equals(selectedNetName, StringComparison.OrdinalIgnoreCase));
+            }
+        });
 
         string normFilter = NormalizeProcMatch(_selectedNetProcessKey);
         var connRows = snap.ActiveProxyConnections
@@ -288,7 +313,7 @@ public partial class DashboardFlyoutWindow : Window
             .Select(ConnectionRow.From)
             .ToList();
 
-        ProxyConnGrid.ItemsSource = connRows;
+        PreserveScrollAndUpdate(ProxyConnGrid, () => ProxyConnGrid.ItemsSource = connRows);
     }
 
     private static string NormalizeProcMatch(string? nameOrPath)
@@ -325,23 +350,49 @@ public partial class DashboardFlyoutWindow : Window
             q = q.OrderByDescending(p => p.CpuPercent).ThenByDescending(p => p.WorkingSetBytes);
 
         var rows = q.Take(120).Select(ComputeProcessRow.From).ToList();
-        ComputeProcessGrid.ItemsSource = rows;
-
-        if (_settings.GroupProcessesByApp && !string.IsNullOrEmpty(selectedName))
+        PreserveScrollAndUpdate(ComputeProcessGrid, () =>
         {
-            ComputeProcessGrid.SelectedItem = rows.FirstOrDefault(r => r.Name.Equals(selectedName, StringComparison.OrdinalIgnoreCase));
-        }
-        else if (selectedPid.HasValue && selectedPid.Value > 0)
-        {
-            ComputeProcessGrid.SelectedItem = rows.FirstOrDefault(r => r.Pid == selectedPid.Value);
-        }
+            ComputeProcessGrid.ItemsSource = rows;
+            if (_settings.GroupProcessesByApp && !string.IsNullOrEmpty(selectedName))
+            {
+                ComputeProcessGrid.SelectedItem = rows.FirstOrDefault(r => r.Name.Equals(selectedName, StringComparison.OrdinalIgnoreCase));
+            }
+            else if (selectedPid.HasValue && selectedPid.Value > 0)
+            {
+                ComputeProcessGrid.SelectedItem = rows.FirstOrDefault(r => r.Pid == selectedPid.Value);
+            }
+        });
     }
 
     private void UpdateHardwareTab(TelemetrySnapshot snap)
     {
         HwStatusText.Text = snap.Hardware.SensorStatusMessage;
         HwDiskRwHeader.Text = $"磁盘 读 {Formatters.FormatSpeed(snap.Hardware.TotalDiskReadBps)} / 写 {Formatters.FormatSpeed(snap.Hardware.TotalDiskWriteBps)}";
-        SensorsGrid.ItemsSource = snap.Hardware.AllSensors;
+        PreserveScrollAndUpdate(SensorsGrid, () => SensorsGrid.ItemsSource = snap.Hardware.AllSensors);
+    }
+
+    private static void PreserveScrollAndUpdate(System.Windows.Controls.DataGrid grid, Action updateItems)
+    {
+        var sv = FindDescendant<ScrollViewer>(grid);
+        double offset = sv?.VerticalOffset ?? 0;
+        updateItems();
+        if (sv != null && offset > 0)
+        {
+            sv.ScrollToVerticalOffset(offset);
+        }
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) return match;
+            var nested = FindDescendant<T>(child);
+            if (nested != null) return nested;
+        }
+        return null;
     }
 
     private void Tab_Checked(object sender, RoutedEventArgs e)
@@ -385,11 +436,19 @@ public partial class DashboardFlyoutWindow : Window
 
     private void BtnResetTodayLedger_Click(object sender, RoutedEventArgs e)
     {
-        var res = System.Windows.MessageBox.Show("确定要清空今日的流量账本统计吗？（不影响历史其他天）", "PrismMonitor", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (res == MessageBoxResult.Yes)
+        _suppressAutoHide = true;
+        try
         {
-            _ledger.ResetToday(DateTime.Now);
-            UpdateNetworkTab(_latest);
+            var res = System.Windows.MessageBox.Show("确定要清空今日的流量账本统计吗？（不影响历史其他天）", "PrismMonitor", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (res == MessageBoxResult.Yes)
+            {
+                _ledger.ResetToday(DateTime.Now);
+                UpdateNetworkTab(_latest);
+            }
+        }
+        finally
+        {
+            _suppressAutoHide = false;
         }
     }
 
@@ -433,23 +492,31 @@ public partial class DashboardFlyoutWindow : Window
     {
         if (ComputeProcessGrid.SelectedItem is not ComputeProcessRow row || row.Pid <= 0) return;
 
-        var res = System.Windows.MessageBox.Show(
-            $"确定要结束进程 {row.Name} (PID: {row.Pid}) 吗？",
-            "PrismMonitor 确认",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-
-        if (res == MessageBoxResult.Yes)
+        _suppressAutoHide = true;
+        try
         {
-            try
+            var res = System.Windows.MessageBox.Show(
+                $"确定要结束进程 {row.Name} (PID: {row.Pid}) 吗？",
+                "PrismMonitor 确认",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (res == MessageBoxResult.Yes)
             {
-                using var p = Process.GetProcessById(row.Pid);
-                p.Kill();
+                try
+                {
+                    using var p = Process.GetProcessById(row.Pid);
+                    p.Kill();
+                }
+                catch (Exception ex)
+                {
+                    System.Windows.MessageBox.Show($"结束进程失败: {ex.Message}", "PrismMonitor", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
-            catch (Exception ex)
-            {
-                System.Windows.MessageBox.Show($"结束进程失败: {ex.Message}", "PrismMonitor", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
+        }
+        finally
+        {
+            _suppressAutoHide = false;
         }
     }
 
@@ -510,12 +577,39 @@ public partial class DashboardFlyoutWindow : Window
 
     private void BtnAutoStart_Click(object sender, RoutedEventArgs e)
     {
-        bool currentlyEnabled = StartupTaskService.IsAutoStartTaskRegistered();
-        var (ok, msg) = StartupTaskService.SetAutoStartTask(!currentlyEnabled);
-        _settings.AutoStartElevated = StartupTaskService.IsAutoStartTaskRegistered();
+        _suppressAutoHide = true;
+        try
+        {
+            bool currentlyEnabled = StartupTaskService.IsAutoStartTaskRegistered();
+            var (ok, msg) = StartupTaskService.SetAutoStartTask(!currentlyEnabled);
+            _settings.AutoStartElevated = StartupTaskService.IsAutoStartTaskRegistered();
+            _saveSettings();
+            SyncSettingsUi();
+            System.Windows.MessageBox.Show(msg, "PrismMonitor", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _suppressAutoHide = false;
+        }
+    }
+
+    private void PinButton_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.DashboardPinned = !_settings.DashboardPinned;
+        UpdatePinButtonUi();
         _saveSettings();
-        SyncSettingsUi();
-        System.Windows.MessageBox.Show(msg, "PrismMonitor", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+    }
+
+    private void BtnOpenGitHub_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(AppVersionInfo.GitHubUrl) { UseShellExecute = true });
+        }
+        catch
+        {
+            // Ignore
+        }
     }
 
     private void BtnInstallPawnIo_Click(object sender, RoutedEventArgs e)
