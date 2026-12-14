@@ -222,7 +222,7 @@ public partial class App : Application
             var ps = new PipeSecurity();
             var authSid = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
             ps.AddAccessRule(new PipeAccessRule(authSid, PipeAccessRights.ReadWrite, AccessControlType.Allow));
-            return NamedPipeServerStreamAcl.Create(
+            var server = NamedPipeServerStreamAcl.Create(
                 ControlPipeName,
                 PipeDirection.In,
                 1,
@@ -231,6 +231,8 @@ public partial class App : Application
                 0,
                 0,
                 ps);
+            WindowInteropEx.LowerPipeIntegrityToMedium(server.SafePipeHandle);
+            return server;
         }
         catch
         {
