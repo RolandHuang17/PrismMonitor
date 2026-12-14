@@ -47,13 +47,6 @@ public static class Formatters
         return $"{bytes / (1024.0 * 1024.0 * 1024.0):0.00} GB";
     }
 
-    public static string FormatTemp(double? tempC)
-    {
-        return tempC.HasValue && tempC.Value > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{tempC.Value:0}°C")
-            : "--°C";
-    }
-
     public static string FormatPercent(double percent)
     {
         if (double.IsNaN(percent) || percent < 0) percent = 0;

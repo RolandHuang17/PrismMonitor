@@ -1,10 +1,10 @@
 # PrismMonitor
 
-A lightweight, native **Windows 11** system & proxy traffic monitor built with **C# (.NET 8) + WPF** (Fluent Glass UI), designed for ultra-low background footprint (~55–68 MB WorkingSet) and rich per-process telemetry.
+A lightweight, zero-driver native **Windows 11** system & proxy traffic monitor built with **C# (.NET 8) + WPF** (Fluent Glass UI), designed for ultra-low background footprint and rich per-process telemetry.
 
 ---
 
-## Features (v1.6.0)
+## Features (v1.7.0)
 
 - **Per-Process Network Split (Direct vs. Proxy), Node Analytics & Live Connection Control**
   - Integrates natively with **Clash Verge / Mihomo** (`\\.\pipe\verge-mihomo-*`) + Windows `GetExtendedTcpTable`/`GetExtendedUdpTable` port-to-PID mapping + Windows Kernel ETW (`NetworkTCPIP`).
@@ -14,18 +14,18 @@ A lightweight, native **Windows 11** system & proxy traffic monitor built with *
 - **Per-Process CPU, RAM, GPU, VRAM, Disk I/O & Zero-PDH Per-Core Bars**
   - Task-Manager-accurate system CPU% via Win32 `GetSystemTimes` + zero-PDH per-core CPU bars (`ntdll!NtQuerySystemInformation`, ~0.02 ms) + per-process CPU%, Working Set, Private Memory, and real-time Disk Read/Write I/O (`GetProcessIoCounters`), with **Group by App** (default) or **Expand by PID** toggle.
   - Per-process GPU% (3D / Copy / VideoDecode) and Dedicated/Shared VRAM via native Windows PDH (`PdhAddEnglishCounterW`, locale-independent) across both dedicated NVIDIA GPUs and integrated GPUs.
-  - Real-time NVIDIA GPU temperature, load, VRAM, power draw, and core clock via `nvml.dll` (`0.03 ms` NVML-only fast path in background mode; full PDH per-PID GPU runs every 4s when minimized and 1s when open).
+  - Real-time NVIDIA GPU load, VRAM, power draw, and core clock via `nvml.dll` (`0.03 ms` NVML-only fast path in background mode; full PDH per-PID GPU runs every 4s when minimized and 1s when open).
   - Foreground-safe on-demand background memory optimizer (`EmptyWorkingSet` automatically excluding active foreground app, self, and critical OS processes).
 - **Zero-Injection Real-Time FPS & Pro Game HUD v2**
   - Measures foreground app **FPS**, **1% Low FPS**, **0.1% Low FPS**, and **frametime (ms)** via Windows ETW (`Microsoft-Windows-DXGI` / `D3D9`) without DLL injection, ignoring unrelated background tray/shell apps and sub-0.5ms duplicate bursts.
   - Optional click-through **Game HUD v2** overlay toggled globally with **`Alt+F12`**, featuring a live frametime sparkline, 4-corner presets, opacity slider, and temporary drag-unlock positioning.
-- **CPU, GPU, NVMe Temperatures, Laptop Battery & Smart Alerts**
-  - Integrates `LibreHardwareMonitorLib` (with modern signed `PawnIO` driver support) for AMD/Intel CPU package temperatures, NVMe SSD temperatures, and laptop battery power/health (`W` charge/discharge rate, health %, remaining time), plus real-time disk read/write throughput (MB/s) and 3-color alerts (`75°C` / `88°C`).
-  - Smart `AlertMonitorService` with 5-minute cooldown and hysteresis (`>= 3` units below threshold to re-arm) for CPU temp, GPU temp, RAM %, and optional daily Proxy quota.
+- **Disk Throughput, Laptop Battery & Smart Alerts**
+  - Real-time system disk read/write throughput (MB/s), laptop battery charge/AC/health telemetry (`GetSystemPowerStatus`), and 3-level load alerts.
+  - Smart `AlertMonitorService` with 5-minute cooldown and hysteresis (`>= 3` units below threshold to re-arm) for RAM % and optional daily Proxy quota.
 - **Three Desktop Display Modes & 4+1 Themes (`DarkGlass`, `LightGlass`, `NordFrost`, `CyberMidnight`, `System`)**
-  1. **Floating Desktop Pill**: Compact frosted-glass capsule with edge snapping, screen-edge auto-hide, compact mode, opacity slider, 3-level load/temp alert coloring, position lock, and click-through mode.
-  2. **Windows 11 Taskbar Embedded Bar**: Zero-jitter fixed-grid layout (`SizeToContent="Manual"` + cached physical pixel `SetWindowPos`), customizable visible metrics, horizontal pixel offset slider, light/dark taskbar auto-contrast, 3-level load/temp coloring, multi-monitor `DisplaySettingsChanged` recovery, and fullscreen auto-hide.
-  3. **Bento Dashboard Flyout**: Multi-theme Fluent Glass UI with live Windows `System` theme tracking, keyboard shortcuts (`Ctrl+1..4`, `Ctrl+F`, `Ctrl+P`, `Esc`), version badge, pin/auto-hide toggle, scroll-preserving 1 Hz DataGrids, 60s dual-series sparklines, 7-day stacked bar chart, and Hardware Sensors & Settings.
+  1. **Floating Desktop Pill**: Compact frosted-glass capsule with edge snapping, screen-edge auto-hide, compact mode, opacity slider, 3-level load alert coloring, position lock, and click-through mode.
+  2. **Windows 11 Taskbar Embedded Bar**: Zero-jitter fixed-grid layout (`308px` width, `SizeToContent="Manual"` + cached physical pixel `SetWindowPos`), customizable visible metrics, horizontal pixel offset slider, light/dark taskbar auto-contrast, 3-level load coloring, multi-monitor `DisplaySettingsChanged` recovery, and fullscreen auto-hide.
+  3. **Bento Dashboard Flyout**: Multi-theme Fluent Glass UI with live Windows `System` theme tracking, keyboard shortcuts (`Ctrl+1..4`, `Ctrl+F`, `Ctrl+P`, `Esc`), version badge, pin/auto-hide toggle, scroll-preserving 1 Hz DataGrids, 60s dual-series sparklines, 7-day stacked bar chart, and streamlined two-column Settings.
 
 ---
 
@@ -41,7 +41,7 @@ flowchart LR
         PC["PerCoreCpuCollector<br/>(NtQuerySystemInformation)"]
         GP["GpuProcessCollector<br/>(NVML 0.03ms + PDH)"]
         FPS["EtwFpsCollector<br/>(DXGI/D3D9 + 0.1% Low)"]
-        HW["HardwareSensorCollector + BatteryCollector<br/>(LHM + PawnIO + GetSystemPowerStatus)"]
+        HW["Disk PDH + BatteryCollector<br/>(Zero-Driver)"]
     end
 
     subgraph Core["PrismMonitor.Core"]
@@ -74,48 +74,27 @@ flowchart LR
 
 ## Comparison with Popular Open-Source Monitors
 
-| Capability | PrismMonitor v1.6 | TrafficMonitor | LiteMonitor | Sniffnet |
+| Capability | PrismMonitor v1.7 | TrafficMonitor | LiteMonitor | Sniffnet |
 | :--- | :---: | :---: | :---: | :---: |
 | Windows 11 Zero-Jitter Taskbar | ✅ Fixed Grid + Cached `SetWindowPos` | ⚠️ Can shift/overlap | ✅ | ❌ |
 | Per-Process Direct vs Proxy Split | ✅ Native Mihomo + ETW | ❌ | ❌ | ❌ (No Clash/Mihomo split) |
 | Live Proxy Connection Close & Node Share | ✅ Right-click disconnect + Chart + CSV | ❌ | ❌ | ⚠️ Packet/Geo only |
 | Per-Core CPU + Per-Process Disk I/O + GPU/VRAM | ✅ Zero-PDH + `GetProcessIoCounters` + PDH | ❌ | ⚠️ Aggregate only | ❌ |
 | Zero-Injection FPS + 1% / 0.1% Low + Game HUD | ✅ ETW + Frametime Sparkline | ❌ | ⚠️ Basic FPS | ❌ |
-| Laptop Battery Wattage & Health | ✅ ACPI + LHM | ❌ | ✅ | ❌ |
+| Zero Kernel Driver Footprint | ✅ 100% Pure Win32/ETW/NVML | ✅ | ❌ (Uses PawnIO/LHM) | ❌ (Uses Npcap) |
 | Multi-Theme + Live System Follow + Alerts | ✅ 5 Modes + Hysteresis Alerts | ⚠️ Skins | ✅ | ✅ |
 
-See [docs/GITHUB_BENCHMARK.md](docs/GITHUB_BENCHMARK.md) for the detailed research summary across 8+ benchmark repositories.
+See [docs/GITHUB_BENCHMARK.md](docs/GITHUB_BENCHMARK.md) for the detailed research summary across benchmark repositories.
 
 ---
 
 ## Keyboard Shortcuts
 
 - **`Alt+F12`**: Toggle Game HUD overlay globally
-- **`Ctrl+1` .. `Ctrl+4`**: Switch Dashboard tabs (Overview / Network / Compute / Hardware & Settings)
+- **`Ctrl+1` .. `Ctrl+4`**: Switch Dashboard tabs (Overview / Network / Compute / Settings)
 - **`Ctrl+F`**: Focus search box in Network or Compute tab
 - **`Ctrl+P`**: Toggle Dashboard Pin / Auto-hide
 - **`Esc`**: Hide Dashboard
-
----
-
-## Project Structure
-
-```text
-PrismMonitor/
-├── PrismMonitor.sln
-├── Directory.Build.props
-├── CHANGELOG.md
-├── docs/
-│   └── GITHUB_BENCHMARK.md
-├── scripts/
-│   └── deploy-local.ps1          # Clean stop, test, publish, shortcut refresh & launch
-├── src/
-│   ├── PrismMonitor.Core/        # Snapshot models, TrafficLedgerStore, AlertMonitorService, SettingsStore
-│   ├── PrismMonitor.Telemetry/   # Mihomo pipe, ETW Net/FPS, PerCore, Battery, MemoryCleaner, PDH/NVML, LHM
-│   └── PrismMonitor.App/         # WPF Fluent Glass UI, 4+1 Themes, TaskbarEmbedder, GameHUD, --self-test
-└── tests/
-    └── PrismMonitor.Tests/       # xUnit tests (40+ tests covering telemetry, ledger, alerts, FPS, memory)
-```
 
 ---
 
@@ -136,10 +115,10 @@ dotnet publish src/PrismMonitor.App/PrismMonitor.App.csproj -c Release -r win-x6
 
 ---
 
-## Permissions & Hardware Sensors
+## Permissions
 
-- Running as a standard user already provides **NVIDIA GPU temperature/VRAM/load**, **per-process CPU/RAM/GPU/VRAM/Disk I/O**, **zero-PDH 16-core CPU**, **laptop battery % & health**, **Clash Verge proxy traffic attribution & connection control**, and **ETW FPS** (on Windows 11).
-- Running as **Administrator** (with the signed [PawnIO](https://github.com/namazso/PawnIO) driver installed) unlocks **CPU package temperatures**, **NVMe SSD temperatures**, **battery charge/discharge wattage**, and **full-system ETW per-process direct network traffic** for apps that bypass the proxy.
+- Running as a standard user already provides **NVIDIA GPU load/VRAM/power/clock**, **per-process CPU/RAM/GPU/VRAM/Disk I/O**, **zero-PDH 16-core CPU**, **laptop battery % & health**, **Clash Verge proxy traffic attribution & connection control**, and **ETW FPS** (on Windows 11).
+- Running as **Administrator** additionally unlocks **full-system ETW per-process direct network traffic** for apps that bypass the proxy.
 - The app includes a one-click **UAC-free elevated autostart** setup via Windows Task Scheduler (`schtasks`).
 
 ## License

@@ -203,7 +203,7 @@
                 <RadioButton x:Name="TabOverview" Style="{StaticResource PillTabButton}" Content="总览仪表盘" IsChecked="True" Checked="Tab_Checked" Margin="0,0,6,0" />
                 <RadioButton x:Name="TabNetwork" Style="{StaticResource PillTabButton}" Content="网络与梯子分流" Checked="Tab_Checked" Margin="0,0,6,0" />
                 <RadioButton x:Name="TabCompute" Style="{StaticResource PillTabButton}" Content="CPU / GPU / 内存" Checked="Tab_Checked" Margin="0,0,6,0" />
-                <RadioButton x:Name="TabHardware" Style="{StaticResource PillTabButton}" Content="硬件温度与设置" Checked="Tab_Checked" />
+                <RadioButton x:Name="TabHardware" Style="{StaticResource PillTabButton}" Content="系统设置" Checked="Tab_Checked" />
             </StackPanel>
 
             <!-- TAB 1: OVERVIEW -->
@@ -281,18 +281,16 @@
 
                         <DockPanel Grid.Row="0">
                             <TextBlock Text="处理器 (CPU)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <TextBlock x:Name="OvCpuTemp" Text="--°C" HorizontalAlignment="Right" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource CpuBrush}" FontFamily="{StaticResource MonoFont}" />
+                            <TextBlock x:Name="OvCpuBadge" Text="" HorizontalAlignment="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource CpuBrush}" FontFamily="{StaticResource MonoFont}" />
                         </DockPanel>
 
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,6">
                             <TextBlock x:Name="OvCpuLoad" Text="0.0%" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource CpuBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Bottom" />
-                            <TextBlock x:Name="OvCpuPower" Text="" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Bottom" Margin="10,0,0,3" />
                         </StackPanel>
 
                         <controls:SparklineCanvas x:Name="CpuSparkline"
                                                   Grid.Row="2"
                                                   PrimaryColor="#34D399"
-                                                  SecondaryColor="#F59E0B"
                                                   FixedMax="100"
                                                   PeakLabel="100%"
                                                   GridBrush="{DynamicResource SparklineGridBrush}"
@@ -322,7 +320,7 @@
 
                         <DockPanel Grid.Row="0">
                             <TextBlock Text="显卡 (GPU &amp; 显存)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <TextBlock x:Name="OvGpuTemp" Text="--°C" HorizontalAlignment="Right" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource GpuBrush}" FontFamily="{StaticResource MonoFont}" />
+                            <TextBlock x:Name="OvGpuBadge" Text="" HorizontalAlignment="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource GpuBrush}" FontFamily="{StaticResource MonoFont}" />
                         </DockPanel>
 
                         <StackPanel Grid.Row="1" Margin="0,8,0,6">
@@ -336,7 +334,6 @@
                         <controls:SparklineCanvas x:Name="GpuSparkline"
                                                   Grid.Row="2"
                                                   PrimaryColor="#FB7185"
-                                                  SecondaryColor="#F59E0B"
                                                   FixedMax="100"
                                                   PeakLabel="100%"
                                                   GridBrush="{DynamicResource SparklineGridBrush}"
@@ -357,7 +354,7 @@
                         </Grid.RowDefinitions>
 
                         <DockPanel Grid.Row="0">
-                            <TextBlock Text="内存 · 硬盘温度与读写 · 实时帧率" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBlock Text="内存 · 磁盘读写 · 电池与帧率" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
                             <TextBlock x:Name="OvFpsBadge" Text="-- FPS" HorizontalAlignment="Right" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource FpsBrush}" FontFamily="{StaticResource MonoFont}" />
                         </DockPanel>
 
@@ -371,10 +368,9 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="2" VerticalAlignment="Center">
-                            <TextBlock x:Name="OvFpsDetail" Text="帧率状态：桌面静态" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="OvDiskRw" Text="磁盘读写：读 0 B/s · 写 0 B/s" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,4" />
-                            <TextBlock x:Name="OvDiskTemps" Text="硬盘温度：--" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Margin="0,0,0,4" />
-                            <TextBlock x:Name="OvBatteryText" Text="" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Visibility="Collapsed" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="OvFpsDetail" Text="帧率状态：桌面静态" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,5" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="OvDiskRw" Text="磁盘读写：读 0 B/s · 写 0 B/s" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,5" />
+                            <TextBlock x:Name="OvBatteryText" Text="" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Visibility="Collapsed" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -562,42 +558,19 @@
                 </Border>
             </Grid>
 
-            <!-- TAB 4: HARDWARE & SETTINGS -->
+            <!-- TAB 4: SETTINGS -->
             <Grid x:Name="PanelHardware" Grid.Row="2" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.15*" />
+                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="1*" />
+                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
+                <!-- Left Column: Appearance, Pill, Game HUD & Taskbar -->
                 <Border Grid.Column="0" Style="{StaticResource CardStyle}">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <DockPanel Grid.Row="0">
-                            <TextBlock Text="全机硬件传感器明细" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock x:Name="HwDiskRwHeader" Text="" HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" />
-                        </DockPanel>
-                        <TextBlock x:Name="HwStatusText" Grid.Row="1" Text="" FontSize="11.5" Foreground="{DynamicResource WarnBrush}" TextWrapping="Wrap" Margin="0,4,0,8" />
-                        <DataGrid x:Name="SensorsGrid" Grid.Row="2" Style="{StaticResource GlassDataGrid}">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="硬件" Binding="{Binding HardwareName}" Width="1.2*" />
-                                <DataGridTextColumn Header="传感器" Binding="{Binding SensorName}" Width="1.1*" />
-                                <DataGridTextColumn Header="类型" Binding="{Binding SensorType}" Width="0.7*" />
-                                <DataGridTextColumn Header="数值" Binding="{Binding Value}" Width="66" FontFamily="{StaticResource MonoFont}" />
-                                <DataGridTextColumn Header="单位" Binding="{Binding Unit}" Width="44" />
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </Grid>
-                </Border>
-
-                <Border Grid.Column="2" Style="{StaticResource CardStyle}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
                         <StackPanel>
-                            <TextBlock Text="显示形态与桌面交互" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                            <TextBlock Text="外观、胶囊与 HUD 交互" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
 
                             <TextBlock Text="界面主题风格" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                             <ComboBox x:Name="CmbTheme" Margin="0,0,0,8" SelectionChanged="CmbTheme_SelectionChanged">
@@ -640,7 +613,7 @@
                                 <CheckBox x:Name="ChkTbCpu" Content="CPU" Margin="0,0,12,6" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
                                 <CheckBox x:Name="ChkTbGpu" Content="GPU" Margin="0,0,12,6" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
                                 <CheckBox x:Name="ChkTbRam" Content="RAM" Margin="0,0,12,6" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                                <CheckBox x:Name="ChkTbExtra" Content="SSD/FPS" Margin="0,0,0,6" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
+                                <CheckBox x:Name="ChkTbExtra" Content="磁盘/FPS" Margin="0,0,0,6" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
                             </WrapPanel>
 
                             <TextBlock Text="任务栏停靠位置" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
@@ -653,7 +626,16 @@
                                 <TextBlock x:Name="TxtTbOffsetLabel" Text="任务栏水平微调: 0 px" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                 <Button Style="{StaticResource FluentButtonStyle}" Click="BtnResetTbOffset_Click" HorizontalAlignment="Right" Padding="7,2" Content="归零" FontSize="10.5" />
                             </DockPanel>
-                            <Slider x:Name="SldTaskbarOffset" Minimum="-300" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,10" ValueChanged="SldTaskbarOffset_ValueChanged" />
+                            <Slider x:Name="SldTaskbarOffset" Minimum="-300" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,4" ValueChanged="SldTaskbarOffset_ValueChanged" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- Right Column: Network, Sampling, Smart Alerts, Autostart & About -->
+                <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+                        <StackPanel>
+                            <TextBlock Text="网络采样与刷新频率" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
 
                             <TextBlock Text="监控网卡选择" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                             <ComboBox x:Name="CmbNetworkAdapter" Margin="0,0,0,8" SelectionChanged="CmbNetworkAdapter_SelectionChanged" />
@@ -669,33 +651,6 @@
                             <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,2,0,10" />
                             <TextBlock Text="智能告警阈值（带冷却与回差防抖）" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
                             <CheckBox x:Name="ChkEnableAlerts" Content="启用系统托盘超限告警通知" Margin="0,0,0,7" Checked="SettingCheckbox_Changed" Unchecked="SettingCheckbox_Changed" />
-                            <Grid Margin="0,0,0,6">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="8" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="CPU 告警温度" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
-                                    <ComboBox x:Name="CmbCpuTempAlert" SelectionChanged="AlertThreshold_SelectionChanged">
-                                        <ComboBoxItem Content="80°C" Tag="80" />
-                                        <ComboBoxItem Content="85°C" Tag="85" />
-                                        <ComboBoxItem Content="88°C (默认)" Tag="88" />
-                                        <ComboBoxItem Content="92°C" Tag="92" />
-                                        <ComboBoxItem Content="95°C" Tag="95" />
-                                    </ComboBox>
-                                </StackPanel>
-                                <StackPanel Grid.Column="2">
-                                    <TextBlock Text="GPU 告警温度" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
-                                    <ComboBox x:Name="CmbGpuTempAlert" SelectionChanged="AlertThreshold_SelectionChanged">
-                                        <ComboBoxItem Content="78°C" Tag="78" />
-                                        <ComboBoxItem Content="82°C" Tag="82" />
-                                        <ComboBoxItem Content="85°C (默认)" Tag="85" />
-                                        <ComboBoxItem Content="88°C" Tag="88" />
-                                        <ComboBoxItem Content="92°C" Tag="92" />
-                                    </ComboBox>
-                                </StackPanel>
-                            </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -725,15 +680,14 @@
                             <TextBlock x:Name="TxtAlertHistory" Text="最近告警：暂无告警记录" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Margin="0,2,0,10" />
 
                             <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,2,0,10" />
-                            <TextBlock Text="底层权限与驱动" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                            <TextBlock Text="权限与开机自启" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
 
                             <Button x:Name="BtnAutoStart" Style="{StaticResource FluentButtonStyle}" Click="BtnAutoStart_Click" Margin="0,0,0,7" Content="配置高权限无弹窗开机自启" />
-                            <Button x:Name="BtnInstallPawnIo" Style="{StaticResource FluentButtonStyle}" Click="BtnInstallPawnIo_Click" Margin="0,0,0,7" Content="一键安装 PawnIO 驱动 (CPU/SSD温度)" />
                             <Button x:Name="BtnElevateSettings" Style="{StaticResource FluentButtonStyle}" Click="ElevateButton_Click" BorderBrush="{DynamicResource DirectBrush}" Margin="0,0,0,10" Content="立即以管理员身份重启 PrismMonitor" />
 
                             <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,2,0,10" />
                             <TextBlock Text="关于 PrismMonitor" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
-                            <TextBlock x:Name="AboutVersionText" Text="版本：v1.2.0" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,3" />
+                            <TextBlock x:Name="AboutVersionText" Text="版本：v1.7.0" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,3" />
                             <TextBlock x:Name="AboutPathText" Text="" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
                             <Button Style="{StaticResource FluentButtonStyle}" Click="BtnOpenGitHub_Click" Content="打开 GitHub 开源仓库 (RolandHuang17/PrismMonitor)" FontSize="11.5" />
                         </StackPanel>

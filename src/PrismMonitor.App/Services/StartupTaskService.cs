@@ -139,22 +139,4 @@ public static class StartupTaskService
             // User declined UAC prompt
         }
     }
-
-    public static void InstallPawnIoViaWinget()
-    {
-        try
-        {
-            var psi = new ProcessStartInfo("powershell.exe",
-                "-NoProfile -Command \"winget install --id namazso.PawnIO --exact --accept-source-agreements --accept-package-agreements; Write-Host '安装完成后请按任意键关闭，并重启 PrismMonitor'; Read-Host\"")
-            {
-                UseShellExecute = true,
-                Verb = "runas"
-            };
-            Process.Start(psi);
-        }
-        catch
-        {
-            // User cancelled UAC
-        }
-    }
 }

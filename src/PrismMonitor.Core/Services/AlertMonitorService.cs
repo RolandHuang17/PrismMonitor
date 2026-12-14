@@ -53,39 +53,7 @@ public sealed class AlertMonitorService
         var emitted = new List<AlertRecord>();
         lock (_lock)
         {
-            // 1. CPU Temperature
-            if (snap.Hardware.CpuTempC.HasValue)
-            {
-                double temp = snap.Hardware.CpuTempC.Value;
-                CheckThreshold(
-                    "cpu_temp",
-                    temp,
-                    settings.CpuTempAlertC,
-                    utcNow,
-                    snap.Timestamp,
-                    AlertSeverity.Critical,
-                    "CPU 温度告警",
-                    $"CPU 温度达到 {temp:0.0}°C（阈值 {settings.CpuTempAlertC:0}°C）",
-                    emitted);
-            }
-
-            // 2. GPU Temperature (dedicated preferred)
-            var gpu = snap.Hardware.Gpus.FirstOrDefault(g => g.IsDedicated) ?? snap.Hardware.Gpus.FirstOrDefault();
-            if (gpu?.TempC is double gpuTemp)
-            {
-                CheckThreshold(
-                    "gpu_temp",
-                    gpuTemp,
-                    settings.GpuTempAlertC,
-                    utcNow,
-                    snap.Timestamp,
-                    AlertSeverity.Critical,
-                    "GPU 温度告警",
-                    $"{gpu.Name} 温度达到 {gpuTemp:0.0}°C（阈值 {settings.GpuTempAlertC:0}°C）",
-                    emitted);
-            }
-
-            // 3. RAM Usage %
+            // 1. RAM Usage %
             double ramPct = snap.Hardware.RamUsagePercent;
             if (ramPct > 0)
             {
@@ -101,7 +69,7 @@ public sealed class AlertMonitorService
                     emitted);
             }
 
-            // 4. Daily Proxy Quota (MB) - once per local date
+            // 2. Daily Proxy Quota (MB) - once per local date
             if (settings.DailyProxyQuotaMB > 0)
             {
                 long quotaBytes = settings.DailyProxyQuotaMB * 1024L * 1024L;

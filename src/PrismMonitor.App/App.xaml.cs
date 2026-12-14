@@ -289,8 +289,6 @@ public partial class App : Application
                 version = AppVersionInfo.Version,
                 timestamp = snap.Timestamp,
                 elevated = snap.Hardware.IsElevated,
-                pawnIoInstalled = snap.Hardware.IsPawnIoInstalled,
-                sensorStatus = snap.Hardware.SensorStatusMessage,
                 network = new
                 {
                     mihomoConnected = snap.Network.MihomoConnected,
@@ -318,14 +316,12 @@ public partial class App : Application
                 {
                     cpuName = snap.Hardware.CpuName,
                     cpuUsagePercent = snap.Hardware.CpuUsagePercent,
-                    cpuTempC = snap.Hardware.CpuTempC,
                     perCoreCount = snap.Hardware.PerCoreCpuPercent.Count,
                     ramUsedMB = Math.Round(snap.Hardware.RamUsedBytes / (1024.0 * 1024.0), 1),
                     ramTotalMB = Math.Round(snap.Hardware.RamTotalBytes / (1024.0 * 1024.0), 1),
                     diskReadBps = Math.Round(snap.Hardware.TotalDiskReadBps, 1),
                     diskWriteBps = Math.Round(snap.Hardware.TotalDiskWriteBps, 1),
                     gpus = snap.Hardware.Gpus,
-                    disks = snap.Hardware.Disks,
                     battery = snap.Hardware.Battery
                 },
                 fps = snap.Fps,
@@ -606,7 +602,7 @@ public partial class App : Application
         if (!StartupTaskService.IsElevated())
         {
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("以管理员身份重启（解锁全部传感器）", null, (_, _) => StartupTaskService.RelaunchAsAdmin());
+            menu.Items.Add("以管理员身份重启（解锁完整 ETW 监控）", null, (_, _) => StartupTaskService.RelaunchAsAdmin());
         }
 
         menu.Items.Add(new ToolStripSeparator());

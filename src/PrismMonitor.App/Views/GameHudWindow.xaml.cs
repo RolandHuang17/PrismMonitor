@@ -132,23 +132,24 @@ public partial class GameHudWindow : Window
         if (_settings.GameHudShowGraph)
             HudFrameTimeSparkline.PrimaryValues = snap.History.FrameTimeSeries;
 
-        HudCpuText.Text = $"{snap.Hardware.CpuUsagePercent:0}% {Formatters.FormatTemp(snap.Hardware.CpuTempC)}";
-        HudCpuText.Foreground = GetHudTempBrush(snap.Hardware.CpuTempC);
+        HudCpuText.Text = $"{snap.Hardware.CpuUsagePercent:0}%";
+        HudCpuText.Foreground = GetHudLoadBrush(snap.Hardware.CpuUsagePercent, 70, 90);
 
         var dGpu = snap.Hardware.Gpus.FirstOrDefault(g => g.IsDedicated) ?? snap.Hardware.Gpus.FirstOrDefault();
+        double gpuPct = dGpu?.UsagePercent ?? 0;
         string vram = dGpu != null && dGpu.VramUsedBytes > 0 ? $" {Formatters.FormatBytes(dGpu.VramUsedBytes)}" : string.Empty;
         HudGpuText.Text = dGpu != null
-            ? $"{dGpu.UsagePercent:0}% {Formatters.FormatTemp(dGpu.TempC)}{vram}"
+            ? $"{gpuPct:0}%{vram}"
             : "--%";
-        HudGpuText.Foreground = GetHudTempBrush(dGpu?.TempC);
+        HudGpuText.Foreground = GetHudLoadBrush(gpuPct, 80, 95);
 
         HudNetText.Text = $"直↓{Formatters.FormatSpeedCompact(snap.Network.DirectDownBps)} 梯↓{Formatters.FormatSpeedCompact(snap.Network.ProxyDownBps)}";
     }
 
-    private static MediaBrush GetHudTempBrush(double? tempC)
+    private static MediaBrush GetHudLoadBrush(double percent, double warnThreshold, double critThreshold)
     {
-        if (tempC.HasValue && tempC.Value >= 88.0) return CritTextBrush;
-        if (tempC.HasValue && tempC.Value >= 75.0) return WarnTextBrush;
+        if (percent >= critThreshold) return CritTextBrush;
+        if (percent >= warnThreshold) return WarnTextBrush;
         return NormalTextBrush;
     }
 }

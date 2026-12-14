@@ -22,7 +22,7 @@ public partial class TaskbarWidgetWindow : Window
     private MediaBrush _hoverBgBrush = System.Windows.Media.Brushes.Transparent;
     private MediaBrush _idleBgBrush = System.Windows.Media.Brushes.Transparent;
 
-    public double DesiredWidthDip { get; private set; } = 344;
+    public double DesiredWidthDip { get; private set; } = 308;
 
     public TaskbarWidgetWindow(
         AppSettings settings,
@@ -80,9 +80,7 @@ public partial class TaskbarWidgetWindow : Window
         TbProxyDownText.Foreground = brush;
         TbProxyUpText.Foreground = brush;
         TbCpuLoadText.Foreground = brush;
-        TbCpuTempText.Foreground = brush;
         TbGpuLoadText.Foreground = brush;
-        TbGpuTempText.Foreground = brush;
         TbRamText.Foreground = brush;
         TbExtraText.Foreground = brush;
     }
@@ -109,7 +107,7 @@ public partial class TaskbarWidgetWindow : Window
         double totalW = 16; // Border horizontal padding (8 + 8)
         int visibleCols = 0;
         if (showNet) { totalW += 130; visibleCols++; }
-        if (showCompute) { totalW += 102; visibleCols++; }
+        if (showCompute) { totalW += 66; visibleCols++; }
         if (showExtra) { totalW += 76; visibleCols++; }
         if (visibleCols > 1) totalW += (visibleCols - 1) * 10;
 
@@ -129,20 +127,15 @@ public partial class TaskbarWidgetWindow : Window
 
         TbCpuLoadText.Text = $"{snap.Hardware.CpuUsagePercent:0}%";
         TbCpuLoadText.Foreground = GetTaskbarLoadBrush(snap.Hardware.CpuUsagePercent, 70, 90);
-        TbCpuTempText.Text = snap.Hardware.CpuTempC.HasValue ? $"{snap.Hardware.CpuTempC.Value:0}°C" : "--°C";
-        TbCpuTempText.Foreground = GetTaskbarTempBrush(snap.Hardware.CpuTempC);
 
         var dGpu = snap.Hardware.Gpus.FirstOrDefault(g => g.IsDedicated) ?? snap.Hardware.Gpus.FirstOrDefault();
         double gpuPct = dGpu?.UsagePercent ?? 0;
         TbGpuLoadText.Text = dGpu != null ? $"{gpuPct:0}%" : "--%";
         TbGpuLoadText.Foreground = GetTaskbarLoadBrush(gpuPct, 80, 95);
-        TbGpuTempText.Text = dGpu?.TempC.HasValue == true ? $"{dGpu.TempC.Value:0}°C" : "--°C";
-        TbGpuTempText.Foreground = GetTaskbarTempBrush(dGpu?.TempC);
 
         TbRamText.Text = $"{snap.Hardware.RamUsagePercent:0}%";
         TbRamText.Foreground = GetTaskbarLoadBrush(snap.Hardware.RamUsagePercent, 75, 90);
 
-        var maxDiskTemp = snap.Hardware.Disks.Where(d => d.TempC.HasValue).Select(d => d.TempC!.Value).DefaultIfEmpty(0).Max();
         if (snap.Fps.IsActive && snap.Fps.CurrentFps > 0)
         {
             TbExtraLabel.Text = "FPS";
@@ -151,29 +144,17 @@ public partial class TaskbarWidgetWindow : Window
         }
         else
         {
-            TbExtraLabel.Text = "SSD";
-            TbExtraText.Text = maxDiskTemp > 0 ? $"{maxDiskTemp:0}°C" : "--°C";
-            TbExtraText.Foreground = GetTaskbarTempBrush(maxDiskTemp > 0 ? maxDiskTemp : null);
+            TbExtraLabel.Text = "DSK";
+            TbExtraText.Text = Formatters.FormatSpeedCompact(snap.Hardware.TotalDiskReadBps + snap.Hardware.TotalDiskWriteBps);
+            TbExtraText.Foreground = _defaultTextBrush;
         }
 
-        string diskTip = snap.Hardware.Disks.Count > 0
-            ? string.Join(" | ", snap.Hardware.Disks.Select(d => $"{d.Name}: {Formatters.FormatTemp(d.TempC)}"))
-            : "SSD 温度未读出";
         string batTip = snap.Hardware.Battery.HasBattery
-            ? $"\n电池状态: {snap.Hardware.Battery.ChargePercent}% ({(snap.Hardware.Battery.IsCharging ? "充电中" : snap.Hardware.Battery.IsPluggedIn ? "已接电源" : "电池供电")}" +
-              (snap.Hardware.Battery.PowerRateW.HasValue ? $" {snap.Hardware.Battery.PowerRateW.Value:+0.0;-0.0;0.0}W" : string.Empty) + ")"
+            ? $"\n电池状态: {snap.Hardware.Battery.ChargePercent}% ({(snap.Hardware.Battery.IsCharging ? "充电中" : snap.Hardware.Battery.IsPluggedIn ? "已接电源" : "电池供电")})"
             : string.Empty;
         RootBorder.ToolTip = $"PrismMonitor {AppVersionInfo.DisplayVersion} · 点击展开仪表盘\n" +
                              $"今日累计: 直连 {Formatters.FormatBytes(snap.Network.TodayDirectBytes)} | 梯子 {Formatters.FormatBytes(snap.Network.TodayProxyBytes)}\n" +
-                             $"磁盘读写: 读 {Formatters.FormatSpeed(snap.Hardware.TotalDiskReadBps)} / 写 {Formatters.FormatSpeed(snap.Hardware.TotalDiskWriteBps)}\n" +
-                             $"{diskTip}{batTip}";
-    }
-
-    private MediaBrush GetTaskbarTempBrush(double? tempC)
-    {
-        if (tempC.HasValue && tempC.Value >= 75.0)
-            return MetricColors.GetTempBrush(tempC, "TextPrimaryBrush");
-        return _defaultTextBrush;
+                             $"磁盘读写: 读 {Formatters.FormatSpeed(snap.Hardware.TotalDiskReadBps)} / 写 {Formatters.FormatSpeed(snap.Hardware.TotalDiskWriteBps)}{batTip}";
     }
 
     private MediaBrush GetTaskbarLoadBrush(double percent, double warnThreshold, double critThreshold)

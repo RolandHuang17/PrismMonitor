@@ -118,8 +118,6 @@ public partial class DashboardFlyoutWindow : Window
             ChkLatencyProbe.IsChecked = _settings.EnableLatencyProbe;
             ChkEnableAlerts.IsChecked = _settings.EnableAlerts;
 
-            SelectComboByIntTag(CmbCpuTempAlert, (int)Math.Round(_settings.CpuTempAlertC), 2);
-            SelectComboByIntTag(CmbGpuTempAlert, (int)Math.Round(_settings.GpuTempAlertC), 2);
             SelectComboByIntTag(CmbRamAlert, (int)Math.Round(_settings.RamAlertPercent), 2);
             SelectComboByIntTag(CmbProxyQuota, _settings.DailyProxyQuotaMB, 0);
 
@@ -247,16 +245,17 @@ public partial class DashboardFlyoutWindow : Window
         OvCpuName.Text = string.IsNullOrEmpty(snap.Hardware.CpuName) ? "Processor" : snap.Hardware.CpuName;
         OvCpuLoad.Text = $"{snap.Hardware.CpuUsagePercent:0.0}%";
         OvCpuLoad.Foreground = MetricColors.GetLoadBrush(snap.Hardware.CpuUsagePercent, 70, 90, "CpuBrush");
-        OvCpuTemp.Text = Formatters.FormatTemp(snap.Hardware.CpuTempC);
-        OvCpuTemp.Foreground = MetricColors.GetTempBrush(snap.Hardware.CpuTempC, "CpuBrush");
-        OvCpuPower.Text = snap.Hardware.CpuPackagePowerW.HasValue ? $"{snap.Hardware.CpuPackagePowerW.Value:0.0} W" : string.Empty;
         CpuSparkline.PrimaryValues = snap.History.CpuSeries;
-        CpuSparkline.SecondaryValues = snap.History.CpuTempSeries;
         CpuCoreBars.Values = snap.Hardware.PerCoreCpuPercent;
         if (snap.Hardware.PerCoreCpuPercent.Count > 0)
         {
             double maxCore = snap.Hardware.PerCoreCpuPercent.Max();
+            OvCpuBadge.Text = $"{snap.Hardware.PerCoreCpuPercent.Count} 核 · 峰值 {maxCore:0}%";
             CpuCoreBars.ToolTip = $"逻辑核心数: {snap.Hardware.PerCoreCpuPercent.Count} · 单核最高: {maxCore:0.0}%";
+        }
+        else
+        {
+            OvCpuBadge.Text = string.Empty;
         }
 
         // GPU
@@ -266,20 +265,18 @@ public partial class DashboardFlyoutWindow : Window
             OvGpuName.Text = dGpu.Name;
             OvGpuLoad.Text = $"{dGpu.UsagePercent:0}%";
             OvGpuLoad.Foreground = MetricColors.GetLoadBrush(dGpu.UsagePercent, 80, 95, "GpuBrush");
-            OvGpuTemp.Text = Formatters.FormatTemp(dGpu.TempC);
-            OvGpuTemp.Foreground = MetricColors.GetTempBrush(dGpu.TempC, "GpuBrush");
             OvGpuVram.Text = dGpu.VramTotalBytes > 0
                 ? $"VRAM {Formatters.FormatBytes(dGpu.VramUsedBytes)} / {Formatters.FormatBytes(dGpu.VramTotalBytes)}"
                 : $"VRAM {Formatters.FormatBytes(dGpu.VramUsedBytes)}";
-            var extraParts = new List<string>();
-            if (dGpu.PowerW.HasValue) extraParts.Add($"{dGpu.PowerW.Value:0.0} W");
-            if (dGpu.ClockMhz.HasValue) extraParts.Add($"{dGpu.ClockMhz.Value} MHz");
+            var badgeParts = new List<string>();
+            if (dGpu.PowerW.HasValue) badgeParts.Add($"{dGpu.PowerW.Value:0.0}W");
+            if (dGpu.ClockMhz.HasValue) badgeParts.Add($"{dGpu.ClockMhz.Value}MHz");
+            OvGpuBadge.Text = string.Join(" · ", badgeParts);
+
             var iGpu = snap.Hardware.Gpus.FirstOrDefault(g => !g.IsDedicated);
-            if (iGpu != null) extraParts.Add($"核显 {iGpu.UsagePercent:0}%");
-            OvGpuSub.Text = string.Join(" · ", extraParts);
+            OvGpuSub.Text = iGpu != null ? $"核显负载 {iGpu.UsagePercent:0}%" : string.Empty;
         }
         GpuSparkline.PrimaryValues = snap.History.GpuSeries;
-        GpuSparkline.SecondaryValues = snap.History.GpuTempSeries;
 
         // RAM + Disk R/W + Disk Temps + FPS
         OvRamText.Text = $"内存 {Formatters.FormatBytes(snap.Hardware.RamUsedBytes)} / {Formatters.FormatBytes(snap.Hardware.RamTotalBytes)} ({snap.Hardware.RamUsagePercent:0.0}%)";
@@ -311,16 +308,6 @@ public partial class DashboardFlyoutWindow : Window
         }
 
         OvDiskRw.Text = $"磁盘读写：读 {Formatters.FormatSpeed(snap.Hardware.TotalDiskReadBps)} · 写 {Formatters.FormatSpeed(snap.Hardware.TotalDiskWriteBps)}";
-
-        if (snap.Hardware.Disks.Count > 0)
-        {
-            OvDiskTemps.Text = "硬盘温度：" + string.Join("  |  ",
-                snap.Hardware.Disks.Select(d => $"{d.Name}: {Formatters.FormatTemp(d.TempC)}"));
-        }
-        else
-        {
-            OvDiskTemps.Text = "硬盘温度：未读出（需管理员 + PawnIO 驱动）";
-        }
 
         var bat = snap.Hardware.Battery;
         if (bat.HasBattery)
@@ -487,10 +474,6 @@ public partial class DashboardFlyoutWindow : Window
 
     private void UpdateHardwareTab(TelemetrySnapshot snap)
     {
-        HwStatusText.Text = snap.Hardware.SensorStatusMessage;
-        HwDiskRwHeader.Text = $"磁盘 读 {Formatters.FormatSpeed(snap.Hardware.TotalDiskReadBps)} / 写 {Formatters.FormatSpeed(snap.Hardware.TotalDiskWriteBps)}";
-        PreserveScrollAndUpdate(SensorsGrid, () => SensorsGrid.ItemsSource = snap.Hardware.AllSensors);
-
         var alerts = _alertMonitor.RecentAlerts;
         TxtAlertHistory.Text = alerts.Count > 0
             ? "最近告警：" + string.Join("\n", alerts.Take(4).Select(a => $"[{a.Timestamp:HH:mm:ss}] {a.Message}"))
@@ -916,10 +899,6 @@ public partial class DashboardFlyoutWindow : Window
     private void AlertThreshold_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_initialized || _loadingSettingsUi) return;
-        if (CmbCpuTempAlert.SelectedItem is ComboBoxItem cpuItem && int.TryParse(cpuItem.Tag?.ToString(), out int cpuC))
-            _settings.CpuTempAlertC = cpuC;
-        if (CmbGpuTempAlert.SelectedItem is ComboBoxItem gpuItem && int.TryParse(gpuItem.Tag?.ToString(), out int gpuC))
-            _settings.GpuTempAlertC = gpuC;
         if (CmbRamAlert.SelectedItem is ComboBoxItem ramItem && int.TryParse(ramItem.Tag?.ToString(), out int ramPct))
             _settings.RamAlertPercent = ramPct;
         if (CmbProxyQuota.SelectedItem is ComboBoxItem quotaItem && int.TryParse(quotaItem.Tag?.ToString(), out int quotaMb))
@@ -974,11 +953,6 @@ public partial class DashboardFlyoutWindow : Window
         {
             // Ignore
         }
-    }
-
-    private void BtnInstallPawnIo_Click(object sender, RoutedEventArgs e)
-    {
-        StartupTaskService.InstallPawnIoViaWinget();
     }
 
     private void ElevateButton_Click(object sender, RoutedEventArgs e)

@@ -44,10 +44,9 @@ public sealed class TelemetryHub : IDisposable
     private readonly RingBuffer<double> _proxyDownHist = new(60);
     private readonly RingBuffer<double> _cpuHist = new(60);
     private readonly RingBuffer<double> _gpuHist = new(60);
-    private readonly RingBuffer<double> _cpuTempHist = new(60);
-    private readonly RingBuffer<double> _gpuTempHist = new(60);
     private readonly RingBuffer<double> _fpsHist = new(60);
     private readonly RingBuffer<double> _frameTimeHist = new(60);
+    private readonly string _cpuName = HardwareSensorCollector.GetCpuFriendlyName();
 
     private readonly Stopwatch _tickWatch = Stopwatch.StartNew();
     private CancellationTokenSource? _cts;
@@ -96,7 +95,7 @@ public sealed class TelemetryHub : IDisposable
 
         _etwNet.Start();
         _fpsCollector.Start();
-        _sensorCollector.Start(includeGpuInLhm: !_gpuCollector.IsNvmlAvailable);
+        _sensorCollector.Start();
 
         _cts = new CancellationTokenSource();
         _loopTask = Task.Run(() => RunLoopAsync(_cts.Token));
@@ -208,27 +207,23 @@ public sealed class TelemetryHub : IDisposable
         // 4. Collect FPS
         var fps = _fpsCollector.Sample(_processCollector.ResolvePid);
 
-        // 5. Collect Hardware Temperatures + Disk R/W throughput + Battery
-        var sensors = _sensorCollector.Collect();
+        // 5. Collect Disk R/W throughput + Battery
         var (diskReadBps, diskWriteBps) = _sensorCollector.SampleDiskThroughput();
-        var battery = _batteryCollector.Collect(sensors.BatterySensors);
-        var enrichedGpus = EnrichGpuSummaries(_cachedGpuSummaries, sensors);
+        var battery = _batteryCollector.Collect(null);
+        var gpusSnapshot = _cachedGpuSummaries.ToList();
 
         // 6. Merge all per-process telemetry cleanly
         var mergedProcesses = MergeProcesses(_cachedProcSamples, _cachedGpuPerPid, fusion.ProcessTraffics);
 
         // 7. Update 60s history buffers
-        double topGpuLoad = enrichedGpus.FirstOrDefault(g => g.IsDedicated)?.UsagePercent
-                            ?? enrichedGpus.FirstOrDefault()?.UsagePercent
+        double topGpuLoad = gpusSnapshot.FirstOrDefault(g => g.IsDedicated)?.UsagePercent
+                            ?? gpusSnapshot.FirstOrDefault()?.UsagePercent
                             ?? 0;
-        double topGpuTemp = enrichedGpus.FirstOrDefault(g => g.TempC.HasValue)?.TempC ?? 0;
 
         _directDownHist.Add(netSummary.DirectDownBps);
         _proxyDownHist.Add(netSummary.ProxyDownBps);
         _cpuHist.Add(totalCpu);
         _gpuHist.Add(topGpuLoad);
-        _cpuTempHist.Add(sensors.CpuTempC ?? 0);
-        _gpuTempHist.Add(topGpuTemp);
         _fpsHist.Add(fps.IsActive ? fps.CurrentFps : 0);
         _frameTimeHist.Add(fps.IsActive ? fps.FrameTimeMs : 0);
 
@@ -238,22 +233,16 @@ public sealed class TelemetryHub : IDisposable
             Network = netSummary,
             Hardware = new HardwareSummary
             {
-                CpuName = sensors.CpuName,
+                CpuName = _cpuName,
                 CpuUsagePercent = Math.Round(totalCpu, 1),
-                CpuTempC = sensors.CpuTempC,
-                CpuPackagePowerW = sensors.CpuPackagePowerW,
                 PerCoreCpuPercent = perCoreCpu,
                 RamUsedBytes = ramUsed,
                 RamTotalBytes = ramTotal,
-                Gpus = enrichedGpus,
-                Disks = sensors.Disks,
+                Gpus = gpusSnapshot,
                 TotalDiskReadBps = diskReadBps,
                 TotalDiskWriteBps = diskWriteBps,
                 Battery = battery,
-                AllSensors = sensors.AllSensors,
-                IsElevated = sensors.IsElevated,
-                IsPawnIoInstalled = sensors.IsPawnIoInstalled,
-                SensorStatusMessage = sensors.StatusMessage
+                IsElevated = _sensorCollector.IsElevated
             },
             Fps = fps,
             History = new TelemetryHistory
@@ -262,8 +251,6 @@ public sealed class TelemetryHub : IDisposable
                 ProxyDownSeries = _proxyDownHist.ToArray(),
                 CpuSeries = _cpuHist.ToArray(),
                 GpuSeries = _gpuHist.ToArray(),
-                CpuTempSeries = _cpuTempHist.ToArray(),
-                GpuTempSeries = _gpuTempHist.ToArray(),
                 FpsSeries = _fpsHist.ToArray(),
                 FrameTimeSeries = _frameTimeHist.ToArray()
             },
@@ -304,52 +291,6 @@ public sealed class TelemetryHub : IDisposable
                 break;
             }
         }
-    }
-
-    private static List<GpuSummary> EnrichGpuSummaries(List<GpuSummary> gpuList, HardwareSensorSnapshot sensors)
-    {
-        if (gpuList.Count == 0 && sensors.GpuSensors.Count > 0)
-        {
-            return sensors.GpuSensors.Select(kv => new GpuSummary
-            {
-                Name = kv.Key,
-                IsDedicated = kv.Key.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) || kv.Key.Contains("RTX", StringComparison.OrdinalIgnoreCase),
-                UsagePercent = kv.Value.Load ?? 0,
-                TempC = kv.Value.Temp,
-                PowerW = kv.Value.Power
-            }).ToList();
-        }
-
-        var result = new List<GpuSummary>(gpuList.Count);
-        foreach (var g in gpuList)
-        {
-            if (g.IsDedicated)
-            {
-                result.Add(g);
-            }
-            else
-            {
-                // Enrich integrated GPU temperature from LibreHardwareMonitor if available
-                var igpuMatch = sensors.GpuSensors.FirstOrDefault(kv =>
-                    kv.Key.Contains("Radeon", StringComparison.OrdinalIgnoreCase) ||
-                    kv.Key.Contains("AMD", StringComparison.OrdinalIgnoreCase) ||
-                    kv.Key.Contains("Intel", StringComparison.OrdinalIgnoreCase));
-
-                result.Add(new GpuSummary
-                {
-                    Name = !string.IsNullOrEmpty(igpuMatch.Key) ? igpuMatch.Key : g.Name,
-                    IsDedicated = false,
-                    Luid = g.Luid,
-                    UsagePercent = g.UsagePercent > 0 ? g.UsagePercent : (igpuMatch.Value.Load ?? 0),
-                    TempC = g.TempC ?? igpuMatch.Value.Temp,
-                    VramUsedBytes = g.VramUsedBytes,
-                    VramTotalBytes = g.VramTotalBytes,
-                    PowerW = g.PowerW ?? igpuMatch.Value.Power,
-                    ClockMhz = g.ClockMhz
-                });
-            }
-        }
-        return result;
     }
 
     private static List<ProcessTelemetry> MergeProcesses(

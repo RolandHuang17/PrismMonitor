@@ -21,12 +21,4 @@ public class FormattersTests
         Assert.Equal("10.0 KB", Formatters.FormatBytes(10240));
         Assert.Equal("1.50 GB", Formatters.FormatBytes((long)(1.5 * 1024 * 1024 * 1024)));
     }
-
-    [Fact]
-    public void FormatTemp_HandlesNullAndValid()
-    {
-        Assert.Equal("--°C", Formatters.FormatTemp(null));
-        Assert.Equal("--°C", Formatters.FormatTemp(0));
-        Assert.Equal("48°C", Formatters.FormatTemp(47.8));
-    }
 }

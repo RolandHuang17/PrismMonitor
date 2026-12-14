@@ -65,8 +65,6 @@ public sealed class AppSettings
     public bool AutoStartElevated { get; set; } = false;
 
     public bool EnableAlerts { get; set; } = true;
-    public double CpuTempAlertC { get; set; } = 88;
-    public double GpuTempAlertC { get; set; } = 85;
     public double RamAlertPercent { get; set; } = 90;
     public int DailyProxyQuotaMB { get; set; } = 0;
 }
@@ -109,8 +107,6 @@ public sealed class SettingsStore
                     loaded.PillOpacity = Math.Clamp(loaded.PillOpacity, 0.35, 1.0);
                     loaded.GameHudOpacity = Math.Clamp(loaded.GameHudOpacity, 0.40, 1.0);
                     loaded.TaskbarOffsetX = Math.Clamp(loaded.TaskbarOffsetX, -400, 400);
-                    loaded.CpuTempAlertC = Math.Clamp(loaded.CpuTempAlertC, 60, 105);
-                    loaded.GpuTempAlertC = Math.Clamp(loaded.GpuTempAlertC, 60, 105);
                     loaded.RamAlertPercent = Math.Clamp(loaded.RamAlertPercent, 60, 99);
                     loaded.DailyProxyQuotaMB = Math.Clamp(loaded.DailyProxyQuotaMB, 0, 1_048_576);
                     return loaded;

@@ -1,5 +1,10 @@
 # Changelog
 
+## [v1.7.0] - 2026-12-15
+### Removed & Simplified
+- **Zero-Driver Lean Edition (Temperature & Sensor Stack Removed)**: Completely removed all CPU/GPU/SSD temperature telemetry, temperature alert rules, temperature UI readouts across Taskbar/Pill/GameHUD/Dashboard, the `SensorsGrid` hardware sensor table, and the `LibreHardwareMonitorLib` / `PawnIO` kernel driver dependency.
+- **Taskbar & Settings Redesign**: Narrowed the fixed zero-jitter taskbar widget from `344px` to `308px` (replacing SSD temp with real-time Disk R/W throughput `DSK` when FPS is inactive), and redesigned Tab 4 (`系统设置`) into a clean two-column settings layout.
+
 ## [v1.6.0] - 2026-12-15
 ### Added
 - **Smart Threshold Alert Engine (`AlertMonitorService`)**: Evaluates CPU temp, GPU temp, RAM %, and optional daily Proxy traffic quota with 5-minute per-rule cooldown and hysteresis (`>= 3` units below threshold to re-arm), emitting non-intrusive tray balloon tips and maintaining a 25-item alert history in Settings.

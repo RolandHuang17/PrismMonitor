@@ -84,12 +84,10 @@ public sealed class GpuProcessCollector : IDisposable
     {
         if (!_nvmlAvailable) return null;
 
-        double? temp = null, power = null, util = null;
+        double? power = null, util = null;
         long vramUsed = 0, vramTotal = 0;
         int? clock = null;
 
-        if (NvmlNative.nvmlDeviceGetTemperature(_nvmlDevice, 0, out uint t) == 0)
-            temp = t;
         if (NvmlNative.nvmlDeviceGetUtilizationRates(_nvmlDevice, out var u) == 0)
             util = u.Gpu;
         if (NvmlNative.nvmlDeviceGetMemoryInfo(_nvmlDevice, out var mem) == 0)
@@ -107,7 +105,6 @@ public sealed class GpuProcessCollector : IDisposable
             Name = string.IsNullOrWhiteSpace(_nvmlName) ? "NVIDIA GPU" : _nvmlName,
             IsDedicated = true,
             UsagePercent = util ?? 0,
-            TempC = temp,
             VramUsedBytes = vramUsed,
             VramTotalBytes = vramTotal,
             PowerW = power,
@@ -378,9 +375,6 @@ public sealed class GpuProcessCollector : IDisposable
 
         [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)]
         public static extern int nvmlDeviceGetName(IntPtr device, [MarshalAs(UnmanagedType.LPStr)] StringBuilder name, uint length);
-
-        [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)]
-        public static extern int nvmlDeviceGetTemperature(IntPtr device, int sensorType, out uint temp);
 
         [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)]
         public static extern int nvmlDeviceGetUtilizationRates(IntPtr device, out NvmlUtilization utilization);

@@ -34,29 +34,10 @@ public sealed class GpuSummary
     public bool IsDedicated { get; init; }
     public string Luid { get; init; } = string.Empty;
     public double UsagePercent { get; init; }
-    public double? TempC { get; init; }
     public long VramUsedBytes { get; init; }
     public long VramTotalBytes { get; init; }
     public double? PowerW { get; init; }
     public int? ClockMhz { get; init; }
-}
-
-public sealed class DiskTempSummary
-{
-    public string Name { get; init; } = string.Empty;
-    public double? TempC { get; init; }
-    public double ReadBps { get; init; }
-    public double WriteBps { get; init; }
-}
-
-public sealed class SensorItem
-{
-    public string HardwareName { get; init; } = string.Empty;
-    public string HardwareType { get; init; } = string.Empty;
-    public string SensorName { get; init; } = string.Empty;
-    public string SensorType { get; init; } = string.Empty;
-    public double Value { get; init; }
-    public string Unit { get; init; } = string.Empty;
 }
 
 public sealed class BatterySummary
@@ -77,8 +58,6 @@ public sealed class HardwareSummary
 {
     public string CpuName { get; init; } = string.Empty;
     public double CpuUsagePercent { get; init; }
-    public double? CpuTempC { get; init; }
-    public double? CpuPackagePowerW { get; init; }
     public IReadOnlyList<double> PerCoreCpuPercent { get; init; } = Array.Empty<double>();
 
     public long RamUsedBytes { get; init; }
@@ -86,15 +65,11 @@ public sealed class HardwareSummary
     public double RamUsagePercent => RamTotalBytes > 0 ? RamUsedBytes * 100.0 / RamTotalBytes : 0;
 
     public IReadOnlyList<GpuSummary> Gpus { get; init; } = Array.Empty<GpuSummary>();
-    public IReadOnlyList<DiskTempSummary> Disks { get; init; } = Array.Empty<DiskTempSummary>();
     public double TotalDiskReadBps { get; init; }
     public double TotalDiskWriteBps { get; init; }
     public BatterySummary Battery { get; init; } = new();
-    public IReadOnlyList<SensorItem> AllSensors { get; init; } = Array.Empty<SensorItem>();
 
     public bool IsElevated { get; init; }
-    public bool IsPawnIoInstalled { get; init; }
-    public string SensorStatusMessage { get; init; } = string.Empty;
 }
 
 public sealed class FpsSummary
@@ -115,8 +90,6 @@ public sealed class TelemetryHistory
     public IReadOnlyList<double> ProxyDownSeries { get; init; } = Array.Empty<double>();
     public IReadOnlyList<double> CpuSeries { get; init; } = Array.Empty<double>();
     public IReadOnlyList<double> GpuSeries { get; init; } = Array.Empty<double>();
-    public IReadOnlyList<double> CpuTempSeries { get; init; } = Array.Empty<double>();
-    public IReadOnlyList<double> GpuTempSeries { get; init; } = Array.Empty<double>();
     public IReadOnlyList<double> FpsSeries { get; init; } = Array.Empty<double>();
     public IReadOnlyList<double> FrameTimeSeries { get; init; } = Array.Empty<double>();
 }
