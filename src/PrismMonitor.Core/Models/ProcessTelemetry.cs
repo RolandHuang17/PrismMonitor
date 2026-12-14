@@ -16,6 +16,10 @@ public sealed class ProcessTelemetry
     public long GpuSharedBytes { get; init; }
     public string GpuEngineSummary { get; init; } = string.Empty;
 
+    public double DiskReadBps { get; init; }
+    public double DiskWriteBps { get; init; }
+    public double TotalDiskIoBps => DiskReadBps + DiskWriteBps;
+
     public double DirectUpBps { get; init; }
     public double DirectDownBps { get; init; }
     public double ProxyUpBps { get; init; }

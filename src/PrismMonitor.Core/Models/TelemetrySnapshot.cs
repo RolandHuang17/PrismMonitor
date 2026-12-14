@@ -55,12 +55,27 @@ public sealed class SensorItem
     public string Unit { get; init; } = string.Empty;
 }
 
+public sealed class BatterySummary
+{
+    public bool HasBattery { get; init; }
+    public int ChargePercent { get; init; }
+    public bool IsPluggedIn { get; init; }
+    public bool IsCharging { get; init; }
+    public int? RemainingSeconds { get; init; }
+    public double? PowerRateW { get; init; }
+    public double? DesignedCapacityWh { get; init; }
+    public double? FullChargedCapacityWh { get; init; }
+    public double? HealthPercent { get; init; }
+    public double? VoltageV { get; init; }
+}
+
 public sealed class HardwareSummary
 {
     public string CpuName { get; init; } = string.Empty;
     public double CpuUsagePercent { get; init; }
     public double? CpuTempC { get; init; }
     public double? CpuPackagePowerW { get; init; }
+    public IReadOnlyList<double> PerCoreCpuPercent { get; init; } = Array.Empty<double>();
 
     public long RamUsedBytes { get; init; }
     public long RamTotalBytes { get; init; }
@@ -70,6 +85,7 @@ public sealed class HardwareSummary
     public IReadOnlyList<DiskTempSummary> Disks { get; init; } = Array.Empty<DiskTempSummary>();
     public double TotalDiskReadBps { get; init; }
     public double TotalDiskWriteBps { get; init; }
+    public BatterySummary Battery { get; init; } = new();
     public IReadOnlyList<SensorItem> AllSensors { get; init; } = Array.Empty<SensorItem>();
 
     public bool IsElevated { get; init; }

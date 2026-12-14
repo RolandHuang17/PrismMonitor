@@ -102,7 +102,7 @@ public partial class App : Application
         _hub = new TelemetryHub();
         _hub.UpdateSettings(_settings);
 
-        _dashboardWindow = new DashboardFlyoutWindow(_settings, _hub.Ledger, SaveSettings, ApplyDisplaySettings, ToggleTheme, OnDashboardVisibilityChanged);
+        _dashboardWindow = new DashboardFlyoutWindow(_settings, _hub.Ledger, () => _hub.GetAvailableNetworkAdapters(), SaveSettings, ApplyDisplaySettings, ToggleTheme, OnDashboardVisibilityChanged);
         _pillWindow = new FloatingPillWindow(_settings, OpenDashboardFromPill, SaveSettings, ToggleTheme, QuitApp);
         _taskbarWindow = new TaskbarWidgetWindow(_settings, OpenDashboardFromTaskbar, SaveSettings, ApplyDisplaySettings, QuitApp);
         _taskbarEmbedder = new TaskbarEmbedder(_taskbarWindow, () => _taskbarWindow.DesiredWidthDip);
@@ -296,16 +296,18 @@ public partial class App : Application
                     cpuName = snap.Hardware.CpuName,
                     cpuUsagePercent = snap.Hardware.CpuUsagePercent,
                     cpuTempC = snap.Hardware.CpuTempC,
+                    perCoreCount = snap.Hardware.PerCoreCpuPercent.Count,
                     ramUsedMB = Math.Round(snap.Hardware.RamUsedBytes / (1024.0 * 1024.0), 1),
                     ramTotalMB = Math.Round(snap.Hardware.RamTotalBytes / (1024.0 * 1024.0), 1),
                     diskReadBps = Math.Round(snap.Hardware.TotalDiskReadBps, 1),
                     diskWriteBps = Math.Round(snap.Hardware.TotalDiskWriteBps, 1),
                     gpus = snap.Hardware.Gpus,
-                    disks = snap.Hardware.Disks
+                    disks = snap.Hardware.Disks,
+                    battery = snap.Hardware.Battery
                 },
                 fps = snap.Fps,
                 topProcessesCount = snap.Processes.Count,
-                topCpuProcesses = snap.Processes.OrderByDescending(p => p.CpuPercent).Take(5).Select(p => new { p.Pid, p.Name, p.CpuPercent, wsMB = Math.Round(p.WorkingSetBytes / (1024.0 * 1024.0), 1), p.GpuPercent, vramMB = Math.Round(p.GpuDedicatedBytes / (1024.0 * 1024.0), 1) }),
+                topCpuProcesses = snap.Processes.OrderByDescending(p => p.CpuPercent).Take(5).Select(p => new { p.Pid, p.Name, p.CpuPercent, wsMB = Math.Round(p.WorkingSetBytes / (1024.0 * 1024.0), 1), p.GpuPercent, vramMB = Math.Round(p.GpuDedicatedBytes / (1024.0 * 1024.0), 1), p.DiskReadBps, p.DiskWriteBps }),
                 topNetworkProcesses = snap.Processes
                     .Where(p => p.TotalNetBps > 0 || p.SessionDirectBytes + p.SessionProxyBytes > 0)
                     .OrderByDescending(p => p.TotalNetBps)

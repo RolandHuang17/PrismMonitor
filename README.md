@@ -2,22 +2,22 @@
 
 A lightweight, native **Windows 11** system monitor built with **C# (.NET 8) + WPF** (Fluent Glass UI), designed for low background CPU/memory overhead (~47 MB WorkingSet) and rich per-process telemetry.
 
-## Features (v1.2.0)
+## Features (v1.3.0)
 
 - **Per-Process Network Split (Direct vs. Proxy) + Persistent Daily Ledger**
   - Integrates natively with **Clash Verge / Mihomo** (`\\.\pipe\verge-mihomo-*`) + Windows `GetExtendedTcpTable`/`GetExtendedUdpTable` port-to-PID mapping + Windows Kernel ETW (`NetworkTCPIP`).
   - Baseline connection seeding + `start` timestamp filtering eliminates first-poll spikes when connecting or reconnecting to Mihomo.
   - Works in both **System Proxy** and **TUN** modes without double-counting the proxy core (`verge-mihomo`).
   - Splits every application's upload/download speed and cumulative traffic into **Direct (普通直连)** and **Proxy (梯子流量)**, with live connection drill-down (host, rule, outbound node) and a persistent 14-day local traffic ledger (`Session` / `Today` / `Last 7 Days`).
-- **Per-Process CPU, RAM, GPU & VRAM**
-  - Task-Manager-accurate system CPU% via Win32 `GetSystemTimes` + per-process CPU%, Working Set & Private Memory, with **Group by App** (default) or **Expand by PID** toggle.
+- **Per-Process CPU, RAM, GPU, VRAM & Disk I/O**
+  - Task-Manager-accurate system CPU% via Win32 `GetSystemTimes` + zero-PDH per-core CPU bars (`NtQuerySystemInformation`) + per-process CPU%, Working Set, Private Memory, and real-time Disk Read/Write I/O (`GetProcessIoCounters`), with **Group by App** (default) or **Expand by PID** toggle.
   - Per-process GPU% (3D / Copy / VideoDecode) and Dedicated/Shared VRAM via native Windows PDH (`PdhAddEnglishCounterW`, locale-independent) across both dedicated NVIDIA GPUs and integrated GPUs.
   - Real-time NVIDIA GPU temperature, load, VRAM, power draw, and core clock via `nvml.dll` (`0.03 ms` NVML-only fast path in background mode; full PDH per-PID GPU runs every 4s when minimized and 1s when open).
 - **Zero-Injection Real-Time FPS & Optional Game HUD**
   - Measures foreground app **FPS**, **1% Low FPS**, and **frametime (ms)** via Windows ETW (`Microsoft-Windows-DXGI` / `D3D9`) without DLL injection, ignoring unrelated background tray/shell apps and sub-0.5ms duplicate bursts.
   - Optional click-through **Game HUD** overlay toggled globally with **`Alt+F12`**.
-- **CPU, GPU, NVMe Temperatures & Disk Throughput**
-  - Integrates `LibreHardwareMonitorLib` (with modern signed `PawnIO` driver support) for AMD/Intel CPU package temperatures and NVMe SSD temperatures, plus real-time disk read/write throughput (MB/s) and 3-color temperature alerts (`75°C` / `88°C`).
+- **CPU, GPU, NVMe Temperatures, Disk Throughput & Laptop Battery**
+  - Integrates `LibreHardwareMonitorLib` (with modern signed `PawnIO` driver support) for AMD/Intel CPU package temperatures, NVMe SSD temperatures, and laptop battery power/health (`W` charge/discharge rate, health %, remaining time), plus real-time disk read/write throughput (MB/s), NIC adapter selector, and 3-color temperature alerts (`75°C` / `88°C`).
 - **Three Desktop Display Modes (Independently Toggleable)**
   1. **Floating Desktop Pill**: Compact frosted-glass capsule with edge snapping, position lock, and click-through mode.
   2. **Windows 11 Taskbar Embedded Bar**: Zero-jitter fixed-grid layout (`SizeToContent="Manual"` + cached physical pixel `SetWindowPos`), customizable visible metrics, horizontal pixel offset slider, light/dark taskbar auto-contrast, hover highlight, and fullscreen auto-hide.

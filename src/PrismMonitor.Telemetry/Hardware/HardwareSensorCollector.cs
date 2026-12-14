@@ -78,7 +78,8 @@ public sealed class HardwareSensorCollector : IDisposable
                     IsMotherboardEnabled = false,
                     IsMemoryEnabled = false,
                     IsControllerEnabled = false,
-                    IsNetworkEnabled = false
+                    IsNetworkEnabled = false,
+                    IsBatteryEnabled = true
                 };
                 _computer.Open();
             }
@@ -150,6 +151,7 @@ public sealed class HardwareSensorCollector : IDisposable
             var diskTemps = new List<DiskTempSummary>();
             var gpuSensors = new Dictionary<string, (double? Temp, double? Load, double? Power)>(StringComparer.OrdinalIgnoreCase);
             var allSensors = new List<SensorItem>();
+            double? batChargeW = null, batDischargeW = null, batDesignedWh = null, batFullWh = null, batVolt = null;
 
             if (_computer != null)
             {
@@ -221,6 +223,30 @@ public sealed class HardwareSensorCollector : IDisposable
                                     g.Power = val;
                                 gpuSensors[hw.Name] = g;
                             }
+                            else if (hw.HardwareType == HardwareType.Battery)
+                            {
+                                if (sensor.SensorType == SensorType.Power)
+                                {
+                                    if (sensor.Name.Contains("Charge", StringComparison.OrdinalIgnoreCase) &&
+                                        !sensor.Name.Contains("Discharge", StringComparison.OrdinalIgnoreCase))
+                                        batChargeW = val;
+                                    else if (sensor.Name.Contains("Discharge", StringComparison.OrdinalIgnoreCase))
+                                        batDischargeW = val;
+                                }
+                                else if (sensor.SensorType == SensorType.Energy)
+                                {
+                                    // LHM reports Energy in mWh or Wh depending on unit/version; normalize > 500 as mWh
+                                    double wh = val > 500 ? val / 1000.0 : val;
+                                    if (sensor.Name.Contains("Designed", StringComparison.OrdinalIgnoreCase))
+                                        batDesignedWh = wh;
+                                    else if (sensor.Name.Contains("Full", StringComparison.OrdinalIgnoreCase))
+                                        batFullWh = wh;
+                                }
+                                else if (sensor.SensorType == SensorType.Voltage)
+                                {
+                                    batVolt = val;
+                                }
+                            }
                         }
 
                         if (hw.HardwareType == HardwareType.Storage &&
@@ -244,6 +270,10 @@ public sealed class HardwareSensorCollector : IDisposable
             else
                 statusMsg = "硬件传感器正常运行中";
 
+            BatterySensorData? batData = (batChargeW.HasValue || batDischargeW.HasValue || batDesignedWh.HasValue || batFullWh.HasValue || batVolt.HasValue)
+                ? new BatterySensorData(batChargeW, batDischargeW, batDesignedWh, batFullWh, batVolt)
+                : null;
+
             _cachedSnapshot = new HardwareSensorSnapshot
             {
                 CpuName = GetCpuFriendlyName(),
@@ -251,6 +281,7 @@ public sealed class HardwareSensorCollector : IDisposable
                 CpuPackagePowerW = cpuPower,
                 Disks = diskTemps,
                 GpuSensors = gpuSensors,
+                BatterySensors = batData,
                 AllSensors = allSensors,
                 IsElevated = IsElevated,
                 IsPawnIoInstalled = pawnIoInstalled,
@@ -343,6 +374,7 @@ public sealed class HardwareSensorSnapshot
     public IReadOnlyList<DiskTempSummary> Disks { get; init; } = Array.Empty<DiskTempSummary>();
     public IReadOnlyDictionary<string, (double? Temp, double? Load, double? Power)> GpuSensors { get; init; }
         = new Dictionary<string, (double?, double?, double?)>();
+    public BatterySensorData? BatterySensors { get; init; }
     public IReadOnlyList<SensorItem> AllSensors { get; init; } = Array.Empty<SensorItem>();
     public bool IsElevated { get; init; }
     public bool IsPawnIoInstalled { get; init; }

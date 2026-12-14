@@ -155,10 +155,14 @@ public partial class TaskbarWidgetWindow : Window
         string diskTip = snap.Hardware.Disks.Count > 0
             ? string.Join(" | ", snap.Hardware.Disks.Select(d => $"{d.Name}: {Formatters.FormatTemp(d.TempC)}"))
             : "SSD 温度未读出";
+        string batTip = snap.Hardware.Battery.HasBattery
+            ? $"\n电池状态: {snap.Hardware.Battery.ChargePercent}% ({(snap.Hardware.Battery.IsCharging ? "充电中" : snap.Hardware.Battery.IsPluggedIn ? "已接电源" : "电池供电")}" +
+              (snap.Hardware.Battery.PowerRateW.HasValue ? $" {snap.Hardware.Battery.PowerRateW.Value:+0.0;-0.0;0.0}W" : string.Empty) + ")"
+            : string.Empty;
         RootBorder.ToolTip = $"PrismMonitor {AppVersionInfo.DisplayVersion} · 点击展开仪表盘\n" +
                              $"今日累计: 直连 {Formatters.FormatBytes(snap.Network.TodayDirectBytes)} | 梯子 {Formatters.FormatBytes(snap.Network.TodayProxyBytes)}\n" +
                              $"磁盘读写: 读 {Formatters.FormatSpeed(snap.Hardware.TotalDiskReadBps)} / 写 {Formatters.FormatSpeed(snap.Hardware.TotalDiskWriteBps)}\n" +
-                             $"{diskTip}";
+                             $"{diskTip}{batTip}";
     }
 
     private MediaBrush GetTaskbarTempBrush(double? tempC)

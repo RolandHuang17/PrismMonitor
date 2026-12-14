@@ -273,6 +273,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <DockPanel Grid.Row="0">
@@ -295,7 +296,14 @@
                                                   PeakLabelBrush="{DynamicResource TextMutedBrush}"
                                                   Margin="0,4" />
 
-                        <TextBlock x:Name="OvCpuName" Grid.Row="3" Text="AMD Ryzen 7 6800H" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                        <controls:CoreBarsCanvas x:Name="CpuCoreBars"
+                                                 Grid.Row="3"
+                                                 Height="20"
+                                                 NormalBrush="{DynamicResource CpuBrush}"
+                                                 TrackBrush="{DynamicResource SparklineGridBrush}"
+                                                 Margin="0,2,0,4" />
+
+                        <TextBlock x:Name="OvCpuName" Grid.Row="4" Text="AMD Ryzen 7 6800H" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                     </Grid>
                 </Border>
 
@@ -356,9 +364,10 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="2" VerticalAlignment="Center">
-                            <TextBlock x:Name="OvFpsDetail" Text="帧率状态：桌面静态" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,5" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="OvDiskRw" Text="磁盘读写：读 0 B/s · 写 0 B/s" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,5" />
-                            <TextBlock x:Name="OvDiskTemps" Text="硬盘温度：--" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="OvFpsDetail" Text="帧率状态：桌面静态" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="OvDiskRw" Text="磁盘读写：读 0 B/s · 写 0 B/s" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,4" />
+                            <TextBlock x:Name="OvDiskTemps" Text="硬盘温度：--" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                            <TextBlock x:Name="OvBatteryText" Text="" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" Visibility="Collapsed" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -468,6 +477,7 @@
                         <RadioButton x:Name="SortRam" Style="{StaticResource MiniFilterButton}" Content="按内存" Checked="ComputeSort_Changed" />
                         <RadioButton x:Name="SortGpu" Style="{StaticResource MiniFilterButton}" Content="按 GPU%" Checked="ComputeSort_Changed" />
                         <RadioButton x:Name="SortVram" Style="{StaticResource MiniFilterButton}" Content="按显存" Checked="ComputeSort_Changed" />
+                        <RadioButton x:Name="SortDiskIo" Style="{StaticResource MiniFilterButton}" Content="按磁盘 I/O" Checked="ComputeSort_Changed" />
                     </StackPanel>
                     <TextBox x:Name="ComputeSearchBox"
                              Width="185"
@@ -503,7 +513,8 @@
                             <DataGridTextColumn Header="专用内存" Binding="{Binding PrivateText}" Width="92" FontFamily="{StaticResource MonoFont}" />
                             <DataGridTextColumn Header="GPU %" Binding="{Binding GpuText}" Width="72" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource GpuBrush}" />
                             <DataGridTextColumn Header="显存 (VRAM)" Binding="{Binding VramText}" Width="92" FontFamily="{StaticResource MonoFont}" />
-                            <DataGridTextColumn Header="GPU 引擎" Binding="{Binding GpuEngineSummary}" Width="90" />
+                            <DataGridTextColumn Header="磁盘 I/O" Binding="{Binding DiskIoText}" Width="116" FontFamily="{StaticResource MonoFont}" />
+                            <DataGridTextColumn Header="GPU 引擎" Binding="{Binding GpuEngineSummary}" Width="80" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Border>
@@ -572,6 +583,9 @@
                                 <Button Style="{StaticResource FluentButtonStyle}" Click="BtnResetTbOffset_Click" HorizontalAlignment="Right" Padding="7,2" Content="归零" FontSize="10.5" />
                             </DockPanel>
                             <Slider x:Name="SldTaskbarOffset" Minimum="-300" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,10" ValueChanged="SldTaskbarOffset_ValueChanged" />
+
+                            <TextBlock Text="监控网卡选择" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                            <ComboBox x:Name="CmbNetworkAdapter" Margin="0,0,0,8" SelectionChanged="CmbNetworkAdapter_SelectionChanged" />
 
                             <TextBlock Text="后台刷新间隔" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                             <ComboBox x:Name="CmbRefreshRate" Margin="0,0,0,12" SelectionChanged="CmbRefreshRate_SelectionChanged">

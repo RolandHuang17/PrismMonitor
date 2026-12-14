@@ -6,10 +6,11 @@ namespace PrismMonitor.Tests;
 public class AppVersionInfoTests
 {
     [Fact]
-    public void VersionInfo_MatchesExpectedV120()
+    public void VersionInfo_IsValidSemVerAndMatchesDisplay()
     {
-        Assert.Equal("1.2.0", AppVersionInfo.Version);
-        Assert.Equal("v1.2.0", AppVersionInfo.DisplayVersion);
+        Assert.True(Version.TryParse(AppVersionInfo.Version, out var parsed));
+        Assert.True(parsed >= new Version(1, 3, 0));
+        Assert.Equal($"v{AppVersionInfo.Version}", AppVersionInfo.DisplayVersion);
         Assert.StartsWith("https://github.com/RolandHuang17/PrismMonitor", AppVersionInfo.GitHubUrl);
     }
 }

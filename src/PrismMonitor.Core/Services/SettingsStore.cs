@@ -41,6 +41,7 @@ public sealed class AppSettings
     public double GameHudTop { get; set; } = 18;
 
     public int RefreshIntervalMs { get; set; } = 1000;
+    public string PreferredNetworkAdapter { get; set; } = string.Empty;
     public string MihomoEndpointOverride { get; set; } = string.Empty;
     public string MihomoSecretOverride { get; set; } = string.Empty;
     public bool AutoStartElevated { get; set; } = false;

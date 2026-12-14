@@ -73,6 +73,8 @@ public sealed class ComputeProcessRow
     public double GpuPercent { get; init; }
     public long GpuDedicatedBytes { get; init; }
     public string GpuEngineSummary { get; init; } = string.Empty;
+    public double DiskReadBps { get; init; }
+    public double DiskWriteBps { get; init; }
 
     public string DisplayName => InstanceCount > 1 ? $"{Name} ({InstanceCount})" : Name;
     public string PidText => InstanceCount > 1 ? $"{InstanceCount} 个" : Pid.ToString();
@@ -81,6 +83,9 @@ public sealed class ComputeProcessRow
     public string PrivateText => Formatters.FormatBytes(PrivateBytes);
     public string GpuText => GpuPercent > 0.05 ? $"{GpuPercent:0.0}%" : "0%";
     public string VramText => GpuDedicatedBytes > 0 ? Formatters.FormatBytes(GpuDedicatedBytes) : "--";
+    public string DiskIoText => (DiskReadBps + DiskWriteBps) >= 1024
+        ? $"读{Formatters.FormatSpeedCompact(DiskReadBps)} 写{Formatters.FormatSpeedCompact(DiskWriteBps)}"
+        : "--";
 
     public static ComputeProcessRow From(ProcessTelemetry p) => new()
     {
@@ -93,7 +98,9 @@ public sealed class ComputeProcessRow
         PrivateBytes = p.PrivateBytes,
         GpuPercent = p.GpuPercent,
         GpuDedicatedBytes = p.GpuDedicatedBytes,
-        GpuEngineSummary = string.IsNullOrEmpty(p.GpuEngineSummary) ? "--" : p.GpuEngineSummary
+        GpuEngineSummary = string.IsNullOrEmpty(p.GpuEngineSummary) ? "--" : p.GpuEngineSummary,
+        DiskReadBps = p.DiskReadBps,
+        DiskWriteBps = p.DiskWriteBps
     };
 }
 

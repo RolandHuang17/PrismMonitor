@@ -21,7 +21,9 @@ public class ProcessAggregatorTests
                 PrivateBytes = 80_000_000,
                 GpuPercent = 0.5,
                 GpuDedicatedBytes = 50_000_000,
-                GpuEngineSummary = "Copy"
+                GpuEngineSummary = "Copy",
+                DiskReadBps = 1024,
+                DiskWriteBps = 512
             },
             new ProcessTelemetry
             {
@@ -34,6 +36,8 @@ public class ProcessAggregatorTests
                 GpuPercent = 8.0,
                 GpuDedicatedBytes = 200_000_000,
                 GpuEngineSummary = "3D",
+                DiskReadBps = 2048,
+                DiskWriteBps = 1024,
                 ProxyDownBps = 12345,
                 SessionProxyBytes = 99999,
                 TopProxyNode = "JP-08"
@@ -60,6 +64,9 @@ public class ProcessAggregatorTests
         Assert.Equal(8.5, chrome.GpuPercent);
         Assert.Equal(250_000_000, chrome.GpuDedicatedBytes);
         Assert.Equal("3D", chrome.GpuEngineSummary);
+        Assert.Equal(3072, chrome.DiskReadBps);
+        Assert.Equal(1536, chrome.DiskWriteBps);
+        Assert.Equal(4608, chrome.TotalDiskIoBps);
         Assert.Equal(12345, chrome.ProxyDownBps);
         Assert.Equal("JP-08", chrome.TopProxyNode);
 

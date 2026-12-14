@@ -10,11 +10,14 @@ public readonly record struct ProcessResourceSample(
     string ExecutablePath,
     double CpuPercent,
     long WorkingSetBytes,
-    long PrivateBytes);
+    long PrivateBytes,
+    double DiskReadBps,
+    double DiskWriteBps);
 
 public sealed class ProcessResourceCollector
 {
     private readonly Dictionary<int, (TimeSpan CpuTime, DateTime Timestamp)> _prevCpu = new();
+    private readonly Dictionary<int, (ulong ReadBytes, ulong WriteBytes, DateTime Timestamp)> _prevIo = new();
     private readonly Dictionary<int, (string Name, string Path)> _pathCache = new();
     private readonly int _logicalCores = Math.Max(1, Environment.ProcessorCount);
     private ulong _prevSysIdle;
@@ -71,6 +74,20 @@ public sealed class ProcessResourceCollector
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern bool QueryFullProcessImageNameW(IntPtr hProcess, int dwFlags, StringBuilder lpExeName, ref int lpdwSize);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoCounters
+    {
+        public ulong ReadOperationCount;
+        public ulong WriteOperationCount;
+        public ulong OtherOperationCount;
+        public ulong ReadTransferCount;
+        public ulong WriteTransferCount;
+        public ulong OtherTransferCount;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetProcessIoCounters(IntPtr hProcess, out IoCounters lpIoCounters);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr hObject);
@@ -155,7 +172,9 @@ public sealed class ProcessResourceCollector
                     _pathCache[pid] = cached;
                 }
 
-                samples.Add(new ProcessResourceSample(pid, cached.Name, cached.Path, cpuPct, ws, priv));
+                var (diskReadBps, diskWriteBps) = SampleProcessIo(pid, now);
+
+                samples.Add(new ProcessResourceSample(pid, cached.Name, cached.Path, cpuPct, ws, priv, diskReadBps, diskWriteBps));
             }
             catch
             {
@@ -170,6 +189,8 @@ public sealed class ProcessResourceCollector
         // Cleanup exited PIDs
         foreach (var pid in _prevCpu.Keys.Where(p => !alivePids.Contains(p)).ToArray())
             _prevCpu.Remove(pid);
+        foreach (var pid in _prevIo.Keys.Where(p => !alivePids.Contains(p)).ToArray())
+            _prevIo.Remove(pid);
         foreach (var pid in _pathCache.Keys.Where(p => !alivePids.Contains(p)).ToArray())
             _pathCache.Remove(pid);
 
@@ -192,6 +213,41 @@ public sealed class ProcessResourceCollector
         catch
         {
             return ($"PID {pid}", string.Empty);
+        }
+    }
+
+    private (double ReadBps, double WriteBps) SampleProcessIo(int pid, DateTime now)
+    {
+        IntPtr handle = OpenProcess(ProcessQueryLimitedInformation, false, pid);
+        if (handle == IntPtr.Zero) return (0, 0);
+
+        try
+        {
+            if (!GetProcessIoCounters(handle, out var io)) return (0, 0);
+
+            double readBps = 0;
+            double writeBps = 0;
+            if (_prevIo.TryGetValue(pid, out var prev))
+            {
+                double dt = (now - prev.Timestamp).TotalSeconds;
+                if (dt > 0.1)
+                {
+                    if (io.ReadTransferCount >= prev.ReadBytes)
+                        readBps = (io.ReadTransferCount - prev.ReadBytes) / dt;
+                    if (io.WriteTransferCount >= prev.WriteBytes)
+                        writeBps = (io.WriteTransferCount - prev.WriteBytes) / dt;
+                }
+            }
+            _prevIo[pid] = (io.ReadTransferCount, io.WriteTransferCount, now);
+            return (readBps, writeBps);
+        }
+        catch
+        {
+            return (0, 0);
+        }
+        finally
+        {
+            CloseHandle(handle);
         }
     }
 

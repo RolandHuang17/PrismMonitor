@@ -16,6 +16,7 @@ public partial class DashboardFlyoutWindow : Window
 {
     private readonly AppSettings _settings;
     private readonly TrafficLedgerStore _ledger;
+    private readonly Func<IReadOnlyList<string>> _getAdapters;
     private readonly Action _saveSettings;
     private readonly Action _applySettings;
     private readonly Action _toggleTheme;
@@ -30,6 +31,7 @@ public partial class DashboardFlyoutWindow : Window
     public DashboardFlyoutWindow(
         AppSettings settings,
         TrafficLedgerStore ledger,
+        Func<IReadOnlyList<string>> getAdapters,
         Action saveSettings,
         Action applySettings,
         Action toggleTheme,
@@ -38,6 +40,7 @@ public partial class DashboardFlyoutWindow : Window
         InitializeComponent();
         _settings = settings;
         _ledger = ledger;
+        _getAdapters = getAdapters;
         _saveSettings = saveSettings;
         _applySettings = applySettings;
         _toggleTheme = toggleTheme;
@@ -87,6 +90,7 @@ public partial class DashboardFlyoutWindow : Window
             ModeGroupPid.IsChecked = !_settings.GroupProcessesByApp;
 
             CmbTaskbarAlign.SelectedIndex = _settings.TaskbarAlignment == TaskbarAlignmentMode.TaskbarLeft ? 1 : 0;
+            SyncNetworkAdapterCombo();
             CmbRefreshRate.SelectedIndex = _settings.RefreshIntervalMs switch
             {
                 <= 600 => 0,
@@ -183,6 +187,12 @@ public partial class DashboardFlyoutWindow : Window
         OvCpuPower.Text = snap.Hardware.CpuPackagePowerW.HasValue ? $"{snap.Hardware.CpuPackagePowerW.Value:0.0} W" : string.Empty;
         CpuSparkline.PrimaryValues = snap.History.CpuSeries;
         CpuSparkline.SecondaryValues = snap.History.CpuTempSeries;
+        CpuCoreBars.Values = snap.Hardware.PerCoreCpuPercent;
+        if (snap.Hardware.PerCoreCpuPercent.Count > 0)
+        {
+            double maxCore = snap.Hardware.PerCoreCpuPercent.Max();
+            CpuCoreBars.ToolTip = $"逻辑核心数: {snap.Hardware.PerCoreCpuPercent.Count} · 单核最高: {maxCore:0.0}%";
+        }
 
         // GPU
         var dGpu = snap.Hardware.Gpus.FirstOrDefault(g => g.IsDedicated) ?? snap.Hardware.Gpus.FirstOrDefault();
@@ -237,6 +247,23 @@ public partial class DashboardFlyoutWindow : Window
         else
         {
             OvDiskTemps.Text = "硬盘温度：未读出（需管理员 + PawnIO 驱动）";
+        }
+
+        var bat = snap.Hardware.Battery;
+        if (bat.HasBattery)
+        {
+            OvBatteryText.Visibility = Visibility.Visible;
+            string plug = bat.IsCharging ? "充电中" : (bat.IsPluggedIn ? "已接电源" : "电池供电");
+            string rate = bat.PowerRateW.HasValue ? $" · {(bat.PowerRateW.Value >= 0 ? "+" : "")}{bat.PowerRateW.Value:0.0}W" : string.Empty;
+            string health = bat.HealthPercent.HasValue ? $" · 健康 {bat.HealthPercent.Value:0.0}%" : string.Empty;
+            string rem = (!bat.IsPluggedIn && bat.RemainingSeconds.HasValue && bat.RemainingSeconds.Value > 0)
+                ? $" · 预计 {bat.RemainingSeconds.Value / 3600}h{(bat.RemainingSeconds.Value % 3600) / 60:D2}m"
+                : string.Empty;
+            OvBatteryText.Text = $"电池：{bat.ChargePercent}% ({plug}{rate}{rem}{health})";
+        }
+        else
+        {
+            OvBatteryText.Visibility = Visibility.Collapsed;
         }
 
         var topNet = snap.Processes
@@ -346,6 +373,8 @@ public partial class DashboardFlyoutWindow : Window
             q = q.OrderByDescending(p => p.GpuPercent).ThenByDescending(p => p.GpuDedicatedBytes);
         else if (SortVram.IsChecked == true)
             q = q.OrderByDescending(p => p.GpuDedicatedBytes).ThenByDescending(p => p.GpuPercent);
+        else if (SortDiskIo.IsChecked == true)
+            q = q.OrderByDescending(p => p.TotalDiskIoBps).ThenByDescending(p => p.CpuPercent);
         else
             q = q.OrderByDescending(p => p.CpuPercent).ThenByDescending(p => p.WorkingSetBytes);
 
@@ -559,6 +588,35 @@ public partial class DashboardFlyoutWindow : Window
         if (CmbTaskbarAlign.SelectedItem is ComboBoxItem item && item.Tag is string tag)
         {
             _settings.TaskbarAlignment = tag == "TaskbarLeft" ? TaskbarAlignmentMode.TaskbarLeft : TaskbarAlignmentMode.TrayLeft;
+            _saveSettings();
+            _applySettings();
+        }
+    }
+
+    private void SyncNetworkAdapterCombo()
+    {
+        CmbNetworkAdapter.Items.Clear();
+        CmbNetworkAdapter.Items.Add(new ComboBoxItem { Content = "自动聚合全部物理网卡（推荐）", Tag = string.Empty });
+        int selectedIdx = 0;
+
+        foreach (var nicName in _getAdapters())
+        {
+            var idx = CmbNetworkAdapter.Items.Add(new ComboBoxItem { Content = nicName, Tag = nicName });
+            if (!string.IsNullOrEmpty(_settings.PreferredNetworkAdapter) &&
+                nicName.Equals(_settings.PreferredNetworkAdapter, StringComparison.OrdinalIgnoreCase))
+            {
+                selectedIdx = idx;
+            }
+        }
+        CmbNetworkAdapter.SelectedIndex = selectedIdx;
+    }
+
+    private void CmbNetworkAdapter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSettingsUi) return;
+        if (CmbNetworkAdapter.SelectedItem is ComboBoxItem item && item.Tag is string tag)
+        {
+            _settings.PreferredNetworkAdapter = tag;
             _saveSettings();
             _applySettings();
         }

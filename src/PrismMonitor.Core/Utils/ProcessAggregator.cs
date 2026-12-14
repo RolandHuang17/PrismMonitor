@@ -36,6 +36,7 @@ public static class ProcessAggregator
             long sumDedVram = 0;
             long sumShdVram = 0;
             double sumDirectUp = 0, sumDirectDown = 0, sumProxyUp = 0, sumProxyDown = 0;
+            double sumDiskRead = 0, sumDiskWrite = 0;
             long sumSessDirect = 0, sumSessProxy = 0;
             int sumConns = 0;
             bool isCore = false;
@@ -60,6 +61,8 @@ public static class ProcessAggregator
                 sumDirectDown += p.DirectDownBps;
                 sumProxyUp += p.ProxyUpBps;
                 sumProxyDown += p.ProxyDownBps;
+                sumDiskRead += p.DiskReadBps;
+                sumDiskWrite += p.DiskWriteBps;
                 sumSessDirect += p.SessionDirectBytes;
                 sumSessProxy += p.SessionProxyBytes;
                 sumConns += p.ActiveProxyConnCount;
@@ -87,6 +90,8 @@ public static class ProcessAggregator
                 GpuDedicatedBytes = sumDedVram,
                 GpuSharedBytes = sumShdVram,
                 GpuEngineSummary = topEngine,
+                DiskReadBps = sumDiskRead,
+                DiskWriteBps = sumDiskWrite,
                 DirectUpBps = sumDirectUp,
                 DirectDownBps = sumDirectDown,
                 ProxyUpBps = sumProxyUp,

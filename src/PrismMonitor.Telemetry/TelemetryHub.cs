@@ -16,9 +16,11 @@ public sealed class TelemetryHub : IDisposable
     private readonly NicThroughputCollector _nicCollector = new();
     private readonly TrafficFusionEngine _fusionEngine = new();
     private readonly ProcessResourceCollector _processCollector = new();
+    private readonly PerCoreCpuCollector _perCoreCpuCollector = new();
     private readonly GpuProcessCollector _gpuCollector = new();
     private readonly EtwFpsCollector _fpsCollector;
     private readonly HardwareSensorCollector _sensorCollector = new();
+    private readonly BatteryCollector _batteryCollector = new();
 
     private List<ProcessResourceSample> _cachedProcSamples = new();
     private Dictionary<int, ProcessGpuSample> _cachedGpuPerPid = new();
@@ -54,9 +56,12 @@ public sealed class TelemetryHub : IDisposable
     public void UpdateSettings(AppSettings settings)
     {
         _intervalMs = Math.Clamp(settings.RefreshIntervalMs, 500, 5000);
+        _nicCollector.PreferredAdapterName = settings.PreferredNetworkAdapter;
         _mihomo.EndpointOverride = settings.MihomoEndpointOverride;
         _mihomo.SecretOverride = settings.MihomoSecretOverride;
     }
+
+    public IReadOnlyList<string> GetAvailableNetworkAdapters() => _nicCollector.GetAvailableAdapters();
 
     public void Start()
     {
@@ -65,6 +70,7 @@ public sealed class TelemetryHub : IDisposable
         // Prime initial deltas
         _nicCollector.SampleDelta();
         _processCollector.SampleSystemCpuPercent();
+        _perCoreCpuCollector.SamplePerCoreCpuPercent();
         var (initProcs, _) = _processCollector.SampleAll();
         _cachedProcSamples = initProcs;
 
@@ -81,8 +87,9 @@ public sealed class TelemetryHub : IDisposable
         double dt = Math.Max(0.25, _tickWatch.Elapsed.TotalSeconds);
         _tickWatch.Restart();
 
-        // 1. Fast 1Hz system CPU% (GetSystemTimes) & RAM
+        // 1. Fast 1Hz system CPU% (GetSystemTimes) & RAM & Per-Core CPU (0.02ms NtQuerySystemInformation)
         double totalCpu = _processCollector.SampleSystemCpuPercent();
+        var perCoreCpu = _perCoreCpuCollector.SamplePerCoreCpuPercent();
         var (ramUsed, ramTotal) = _processCollector.GetSystemMemory();
 
         // 2. Heavy per-process enumeration + PDH wildcard GPU: 1s when dashboard open, 4s when minimized/background
@@ -175,9 +182,10 @@ public sealed class TelemetryHub : IDisposable
         // 4. Collect FPS
         var fps = _fpsCollector.Sample(_processCollector.ResolvePid);
 
-        // 5. Collect Hardware Temperatures + Disk R/W throughput
+        // 5. Collect Hardware Temperatures + Disk R/W throughput + Battery
         var sensors = _sensorCollector.Collect();
         var (diskReadBps, diskWriteBps) = _sensorCollector.SampleDiskThroughput();
+        var battery = _batteryCollector.Collect(sensors.BatterySensors);
         var enrichedGpus = EnrichGpuSummaries(_cachedGpuSummaries, sensors);
 
         // 6. Merge all per-process telemetry cleanly
@@ -207,12 +215,14 @@ public sealed class TelemetryHub : IDisposable
                 CpuUsagePercent = Math.Round(totalCpu, 1),
                 CpuTempC = sensors.CpuTempC,
                 CpuPackagePowerW = sensors.CpuPackagePowerW,
+                PerCoreCpuPercent = perCoreCpu,
                 RamUsedBytes = ramUsed,
                 RamTotalBytes = ramTotal,
                 Gpus = enrichedGpus,
                 Disks = sensors.Disks,
                 TotalDiskReadBps = diskReadBps,
                 TotalDiskWriteBps = diskWriteBps,
+                Battery = battery,
                 AllSensors = sensors.AllSensors,
                 IsElevated = sensors.IsElevated,
                 IsPawnIoInstalled = sensors.IsPawnIoInstalled,
@@ -361,6 +371,8 @@ public sealed class TelemetryHub : IDisposable
                 GpuDedicatedBytes = gpu.DedicatedBytes,
                 GpuSharedBytes = gpu.SharedBytes,
                 GpuEngineSummary = gpu.EngineSummary,
+                DiskReadBps = p.DiskReadBps,
+                DiskWriteBps = p.DiskWriteBps,
                 DirectUpBps = net?.DirectUpBps ?? 0,
                 DirectDownBps = net?.DirectDownBps ?? 0,
                 ProxyUpBps = net?.ProxyUpBps ?? 0,
