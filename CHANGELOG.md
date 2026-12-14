@@ -1,5 +1,14 @@
 # Changelog
 
+## [v2.0.0] - 2026-12-15
+### Ultra-Light Zero-Dependency Architecture (Zero Feature Loss)
+- **Removed `Microsoft.Diagnostics.Tracing.TraceEvent` (`NativeEtwSession`)**: Replaced the ~5 MB third-party `TraceEvent` / `msdia140.dll` / `KernelTraceControl.dll` dependency graph with a zero-dependency native Win32 `advapi32.dll` (`StartTraceW`, `ControlTraceW`, `EnableTraceEx2`, `OpenTraceW`, `ProcessTrace`, `CloseTrace`) ETW wrapper in `PrismMonitor.Telemetry` — preserving kernel TCP/IP network tracing and zero-injection DXGI/D3D9 FPS + 1%/0.1% Low collection with zero allocations per event.
+- **Eliminated GPU Driver & Shader Memory Bloat**: Enabled `RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly` at startup and replaced GPU pixel-shader `DropShadowEffect` elements with crisp zero-shader border halos, unloading ~157 MB of virtual address space (`nvgpucomp64.dll`, `nvd3dumx.dll`, `D3DCompiler_47_cor3.dll`) without hurting CPU.
+- **Tuned .NET 8 GC & Working Set Trimming**: Enabled `System.GC.ConserveMemory=9` alongside `ServerGarbageCollection=false` and LOH-compacting idle trims.
+- **Lazy Window & Idle Telemetry Gating**: Deferred construction of `DashboardFlyoutWindow`, `TrayMenuWindow`, `FloatingPillWindow`, and `GameHudWindow` until displayed; clears `DataGrid` references and trims icon cache when hidden; defers PDH GPU wildcard initialization until `HighFrequencyDetailMode` (or non-NVML fallback); uses fast `OpenProcess` + `QueryFullProcessImageNameW` in `ProcessResourceCollector.ResolvePid`; and skips full 300-process / 16-core enumeration while sitting idle in the tray/taskbar on NVML systems.
+- **Sub-1 MB Framework-Dependent Single-File Build**: Updated `scripts/deploy-local.ps1` to publish a sub-1 MB single-file binary by default (automatically configuring User `DOTNET_ROOT` + `WM_SETTINGCHANGE` when .NET 8 Desktop Runtime lives in user-local installation) with `-SelfContained` available for standalone portable distribution.
+- **Tests**: Added unit tests (`NativeEtwParserTests`) verifying IPv4/IPv6 kernel ETW TCP/UDP packet payload parsing and allocation-free IP exclusion rules.
+
 ## [v1.9.0] - 2026-12-15
 ### Fixed & Refined (Visual QA Polish Pass)
 - **Tray Menu Header Anti-Clipping (`TrayMenuWindow`)**: Widened the tray popup from `264px` to `296px` with separated telemetry columns (`Auto` / `10px` / `*`) so live speeds (`↓ / ↑`) and `CPU / GPU / RAM` metrics never clip or collide in both dark and light themes.

@@ -1,16 +1,51 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param(
+    [switch]$SelfContained
+)
+
+$ErrorActionPreference = 'Stop'
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $PublishDir = Join-Path $RepoRoot 'publish'
 $ExePath = Join-Path $PublishDir 'PrismMonitor.App.exe'
 $ShortcutPath = 'D:\learningtools\PrismMonitor.lnk'
 $CrashLog = Join-Path $env:LOCALAPPDATA 'PrismMonitor\crash.log'
+$NuGetSource = Join-Path $env:USERPROFILE '.nuget\packages'
 
 $DotnetExe = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet\dotnet.exe'
 if (!(Test-Path $DotnetExe)) {
     $cmd = Get-Command dotnet -ErrorAction SilentlyContinue
     if ($cmd) { $DotnetExe = $cmd.Source }
     else { throw 'Cannot find dotnet SDK.' }
+}
+
+if (!$SelfContained) {
+    $sysDesk = Join-Path ${env:ProgramFiles} 'dotnet\shared\Microsoft.WindowsDesktop.App'
+    $usrRoot = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet'
+    $usrDesk = Join-Path $usrRoot 'shared\Microsoft.WindowsDesktop.App'
+
+    $hasSys8 = (Test-Path $sysDesk) -and @(Get-ChildItem $sysDesk -Directory -Filter '8.*' -ErrorAction SilentlyContinue).Count -gt 0
+    $hasUsr8 = (Test-Path $usrDesk) -and @(Get-ChildItem $usrDesk -Directory -Filter '8.*' -ErrorAction SilentlyContinue).Count -gt 0
+
+    if (!$hasSys8 -and $hasUsr8) {
+        $curUserRoot = [Environment]::GetEnvironmentVariable('DOTNET_ROOT', 'User')
+        if ($curUserRoot -ne $usrRoot) {
+            [Environment]::SetEnvironmentVariable('DOTNET_ROOT', $usrRoot, 'User')
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class NativeEnvBroadcast {
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+    public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
+}
+'@
+            $r = [UIntPtr]::Zero
+            [void][NativeEnvBroadcast]::SendMessageTimeout([IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, 'Environment', 2, 2000, [ref]$r)
+        }
+        $env:DOTNET_ROOT = $usrRoot
+    } elseif (!$hasSys8 -and !$hasUsr8) {
+        Write-Warning 'No .NET 8 Desktop Runtime found; falling back to -SelfContained.'
+        $SelfContained = $true
+    }
 }
 
 Write-Host '[1/5] Stopping any running PrismMonitor instance...'
@@ -44,14 +79,22 @@ if (Test-Path $CrashLog) {
     Remove-Item $CrashLog -Force -ErrorAction SilentlyContinue
 }
 
-Write-Host '[3/5] Running unit tests...'
+Write-Host '[3/5] Restoring & running unit tests...'
 Push-Location $RepoRoot
 try {
+    & $DotnetExe restore 'PrismMonitor.sln' -r win-x64 --source $NuGetSource | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed with exit code $LASTEXITCODE" }
+
     & $DotnetExe test PrismMonitor.sln -c Release --no-restore
     if ($LASTEXITCODE -ne 0) { throw "dotnet test failed with exit code $LASTEXITCODE" }
 
-    Write-Host '[4/5] Publishing fresh self-contained win-x64 build...'
-    & $DotnetExe publish 'src\PrismMonitor.App\PrismMonitor.App.csproj' -c Release -r win-x64 --self-contained true -o $PublishDir --no-restore
+    if ($SelfContained) {
+        Write-Host '[4/5] Publishing portable self-contained win-x64 build...'
+        & $DotnetExe publish 'src\PrismMonitor.App\PrismMonitor.App.csproj' -c Release -r win-x64 --self-contained true -o $PublishDir --no-restore
+    } else {
+        Write-Host '[4/5] Publishing ultra-light framework-dependent (< 1 MB) single-file win-x64 build...'
+        & $DotnetExe publish 'src\PrismMonitor.App\PrismMonitor.App.csproj' -c Release -r win-x64 --self-contained false -p:IncludeNativeLibrariesForSelfExtract=false -p:IncludeAllContentForSelfExtract=false -o $PublishDir --no-restore
+    }
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 } finally {
     Pop-Location
@@ -82,9 +125,11 @@ if (!$newProc) {
 }
 
 $vi = (Get-Item $ExePath).VersionInfo
+$exeMB = [Math]::Round((Get-Item $ExePath).Length / 1MB, 2)
 [PSCustomObject]@{
     Pid = $newProc.Id
     FileVersion = $vi.FileVersion
+    ExeSizeMB = $exeMB
     Responding = $newProc.Responding
     WorkingSetMB = [Math]::Round($newProc.WorkingSet64 / 1MB, 1)
     PrivateMB = [Math]::Round($newProc.PrivateMemorySize64 / 1MB, 1)

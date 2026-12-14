@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
+using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -23,6 +24,12 @@ namespace PrismMonitor.App;
 
 public partial class App : Application
 {
+    static App()
+    {
+        // Must be set before PresentationCore initializes MediaContext during Application construction
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+    }
+
     private const string ControlPipeName = "PrismMonitor_Control";
     private const int HotkeyIdGameHud = 0x504D;
     private const int WmHotkey = 0x0312;
@@ -59,6 +66,8 @@ public partial class App : Application
 
     protected override async void OnStartup(StartupEventArgs e)
     {
+        // Force WPF software rendering (WARP) to eliminate ~150MB GPU driver module bloat (nvgpucomp64/nvd3dumx/D3DCompiler)
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         base.OnStartup(e);
 
         DispatcherUnhandledException += (_, args) =>
@@ -110,6 +119,22 @@ public partial class App : Application
         _hub = new TelemetryHub();
         _hub.UpdateSettings(_settings);
 
+        SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
+
+        SetupTrayIcon();
+        SetupGlobalHotkey();
+        StartIpcServer();
+
+        _hub.SnapshotUpdated += OnSnapshotUpdated;
+        _hub.Start();
+
+        ApplyDisplaySettings();
+        ScheduleWorkingSetTrim(4500);
+    }
+
+    private DashboardFlyoutWindow EnsureDashboardWindow()
+    {
+        if (_dashboardWindow != null) return _dashboardWindow;
         _dashboardWindow = new DashboardFlyoutWindow(
             _settings,
             _hub.Ledger,
@@ -125,11 +150,32 @@ public partial class App : Application
             ApplyDisplaySettings,
             ToggleTheme,
             OnDashboardVisibilityChanged);
-        _pillWindow = new FloatingPillWindow(_settings, OpenDashboardFromPill, SaveSettings, ToggleTheme, QuitApp);
-        _taskbarWindow = new TaskbarWidgetWindow(_settings, OpenDashboardFromTaskbar, SaveSettings, ApplyDisplaySettings, QuitApp);
-        _taskbarEmbedder = new TaskbarEmbedder(_taskbarWindow, () => _taskbarWindow.DesiredWidthDip);
-        _gameHudWindow = new GameHudWindow(_settings, SaveSettings);
-        _trayMenuWindow = new TrayMenuWindow(
+        return _dashboardWindow;
+    }
+
+    private FloatingPillWindow EnsurePillWindow()
+    {
+        return _pillWindow ??= new FloatingPillWindow(_settings, OpenDashboardFromPill, SaveSettings, ToggleTheme, QuitApp);
+    }
+
+    private TaskbarWidgetWindow EnsureTaskbarWindow()
+    {
+        if (_taskbarWindow == null)
+        {
+            _taskbarWindow = new TaskbarWidgetWindow(_settings, OpenDashboardFromTaskbar, SaveSettings, ApplyDisplaySettings, QuitApp);
+            _taskbarEmbedder = new TaskbarEmbedder(_taskbarWindow, () => _taskbarWindow.DesiredWidthDip);
+        }
+        return _taskbarWindow;
+    }
+
+    private GameHudWindow EnsureGameHudWindow()
+    {
+        return _gameHudWindow ??= new GameHudWindow(_settings, SaveSettings);
+    }
+
+    private TrayMenuWindow EnsureTrayMenuWindow()
+    {
+        return _trayMenuWindow ??= new TrayMenuWindow(
             _settings,
             OpenDashboardFromPill,
             SaveSettings,
@@ -137,26 +183,18 @@ public partial class App : Application
             ToggleTheme,
             TriggerMemoryCleanFromTray,
             QuitApp);
-
-        SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
-
-        SetupTrayIcon();
-        SetupGlobalHotkey();
-        StartIpcServer();
-
-        _hub.SnapshotUpdated += OnSnapshotUpdated;
-        _hub.Start();
-
-        ApplyDisplaySettings();
-        ScheduleWorkingSetTrim(5000);
     }
 
     private void OnDashboardVisibilityChanged(bool isVisible)
     {
         _hub.HighFrequencyDetailMode = isVisible;
-        if (!isVisible)
+        if (isVisible)
         {
-            ScheduleWorkingSetTrim(1500);
+            _ = _hub.SampleOnceAsync();
+        }
+        else
+        {
+            ScheduleWorkingSetTrim(1200);
         }
     }
 
@@ -167,7 +205,8 @@ public partial class App : Application
             await Task.Delay(delayMs).ConfigureAwait(false);
             try
             {
-                GC.Collect(2, GCCollectionMode.Optimized, false);
+                GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
                 GC.WaitForPendingFinalizers();
                 SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, new IntPtr(-1), new IntPtr(-1));
             }
@@ -660,46 +699,44 @@ public partial class App : Application
     {
         _hub.UpdateSettings(_settings);
 
-        if (_pillWindow != null)
+        if (_settings.ShowFloatingPill)
         {
-            if (_settings.ShowFloatingPill)
-            {
-                if (!_pillWindow.IsVisible) _pillWindow.Show();
-                _pillWindow.ApplyOverlayFlags();
-            }
-            else if (_pillWindow.IsVisible)
-            {
-                _pillWindow.Hide();
-            }
+            var pill = EnsurePillWindow();
+            if (!pill.IsVisible) pill.Show();
+            pill.ApplyOverlayFlags();
+        }
+        else if (_pillWindow != null)
+        {
+            _pillWindow.Close();
+            _pillWindow = null;
         }
 
-        if (_taskbarWindow != null && _taskbarEmbedder != null)
+        if (_settings.ShowTaskbarWidget)
         {
-            if (_settings.ShowTaskbarWidget)
-            {
-                if (!_taskbarWindow.IsVisible)
-                    _taskbarWindow.Show();
-                _taskbarWindow.SyncTaskbarContrast();
-                _taskbarWindow.ApplyColumnVisibility();
-                _taskbarEmbedder.Attach(_settings.TaskbarAlignment, _settings.TaskbarOffsetX);
-            }
-            else
-            {
-                _taskbarEmbedder.Detach();
-            }
+            var tb = EnsureTaskbarWindow();
+            if (!tb.IsVisible) tb.Show();
+            tb.SyncTaskbarContrast();
+            tb.ApplyColumnVisibility();
+            _taskbarEmbedder?.Attach(_settings.TaskbarAlignment, _settings.TaskbarOffsetX);
+        }
+        else if (_taskbarWindow != null || _taskbarEmbedder != null)
+        {
+            _taskbarEmbedder?.Dispose();
+            _taskbarEmbedder = null;
+            _taskbarWindow?.Close();
+            _taskbarWindow = null;
         }
 
-        if (_gameHudWindow != null)
+        if (_settings.ShowGameHud)
         {
-            if (_settings.ShowGameHud)
-            {
-                if (!_gameHudWindow.IsVisible) _gameHudWindow.Show();
-                _gameHudWindow.ApplyHudConfig();
-            }
-            else if (_gameHudWindow.IsVisible)
-            {
-                _gameHudWindow.Hide();
-            }
+            var hud = EnsureGameHudWindow();
+            if (!hud.IsVisible) hud.Show();
+            hud.ApplyHudConfig();
+        }
+        else if (_gameHudWindow != null)
+        {
+            _gameHudWindow.Close();
+            _gameHudWindow = null;
         }
     }
 
@@ -773,25 +810,26 @@ public partial class App : Application
 
     private void OpenDashboardFromPill()
     {
-        if (_dashboardWindow == null) return;
-        if (_dashboardWindow.IsVisible)
+        var dash = EnsureDashboardWindow();
+        if (dash.IsVisible)
         {
-            _dashboardWindow.Hide();
+            dash.Hide();
             return;
         }
-        _dashboardWindow.ShowNearAnchor();
+        dash.ShowNearAnchor();
     }
 
     private void OpenDashboardFromTaskbar()
     {
-        if (_dashboardWindow == null || _taskbarEmbedder == null) return;
-        if (_dashboardWindow.IsVisible)
+        if (_taskbarEmbedder == null) return;
+        var dash = EnsureDashboardWindow();
+        if (dash.IsVisible)
         {
-            _dashboardWindow.Hide();
+            dash.Hide();
             return;
         }
         var (left, top, _) = _taskbarEmbedder.GetAnchorRectDip();
-        _dashboardWindow.ShowNearAnchor(left, top);
+        dash.ShowNearAnchor(left, top);
     }
 
     private async void TriggerMemoryCleanFromTray()
@@ -808,7 +846,7 @@ public partial class App : Application
         _trayIcon.LeftClick += () => Dispatcher.BeginInvoke(OpenDashboardFromPill);
         _trayIcon.RightClick += (x, y) => Dispatcher.BeginInvoke(() =>
         {
-            _trayMenuWindow?.ShowAtScreenPoint(x, y, _hub.LatestSnapshot);
+            EnsureTrayMenuWindow().ShowAtScreenPoint(x, y, _hub.LatestSnapshot);
         });
     }
 
@@ -826,7 +864,11 @@ public partial class App : Application
         _trayIcon?.Dispose();
         _trayIcon = null;
         _trayMenuWindow?.Close();
+        _dashboardWindow?.Close();
+        _pillWindow?.Close();
+        _gameHudWindow?.Close();
         _taskbarEmbedder?.Dispose();
+        _taskbarWindow?.Close();
         _hub?.Dispose();
         try { _singleInstanceMutex?.ReleaseMutex(); } catch { }
         _singleInstanceMutex?.Dispose();

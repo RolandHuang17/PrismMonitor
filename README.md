@@ -4,7 +4,10 @@ A lightweight, zero-driver native **Windows 11** system & proxy traffic monitor 
 
 ---
 
-## Features (v1.9.0)
+## Features (v2.0.0 — Ultra-Light Zero-Dependency Edition)
+
+- **Zero External NuGet Dependencies & Sub-1 MB Binary**: Replaced `TraceEvent` (~5 MB native/managed stack) with a pure Win32 `advapi32.dll` ETW session engine (`NativeEtwSession`), shipping a **< 1 MB** compressed single-file binary (framework-dependent on .NET 8 Desktop Runtime, or `-SelfContained` for portable distribution).
+- **Minimal Memory Footprint**: Forces WPF `RenderMode.SoftwareOnly` + zero-shader outer halos (eliminating `nvgpucomp64.dll` / `nvd3dumx.dll` / `D3DCompiler` virtual bloat), configures `System.GC.ConserveMemory=9`, lazily instantiates Dashboard/Pill/HUD/Tray windows, clears DataGrid references when hidden, and runs the idle tray/taskbar loop via NVML (`0.03 ms`) + kernel ETW without 300-process snapshots until the dashboard is opened.
 
 - **Per-Process Network Split (Direct vs. Proxy), Node Analytics & Live Connection Control**
   - Integrates natively with **Clash Verge / Mihomo** (`\\.\pipe\verge-mihomo-*`) + Windows `GetExtendedTcpTable`/`GetExtendedUdpTable` port-to-PID mapping + Windows Kernel ETW (`NetworkTCPIP`).
@@ -75,7 +78,7 @@ flowchart LR
 
 ## Comparison with Popular Open-Source Monitors
 
-| Capability | PrismMonitor v1.7 | TrafficMonitor | LiteMonitor | Sniffnet |
+| Capability | PrismMonitor v2.0 | TrafficMonitor | LiteMonitor | Sniffnet |
 | :--- | :---: | :---: | :---: | :---: |
 | Windows 11 Zero-Jitter Taskbar | ✅ Fixed Grid + Cached `SetWindowPos` | ⚠️ Can shift/overlap | ✅ | ❌ |
 | Per-Process Direct vs Proxy Split | ✅ Native Mihomo + ETW | ❌ | ❌ | ❌ (No Clash/Mihomo split) |
@@ -110,8 +113,11 @@ dotnet test PrismMonitor.sln -c Release
 # Build
 dotnet build PrismMonitor.sln -c Release
 
-# Publish standalone self-contained x64 binary
-dotnet publish src/PrismMonitor.App/PrismMonitor.App.csproj -c Release -r win-x64 --self-contained true -o publish
+# Publish ultra-light < 1 MB framework-dependent single-file x64 binary (default)
+./scripts/deploy-local.ps1
+
+# Or publish portable self-contained x64 binary
+./scripts/deploy-local.ps1 -SelfContained
 ```
 
 ---

@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using PrismMonitor.App.Controls;
 using PrismMonitor.App.Services;
 using PrismMonitor.App.ViewModels;
 using PrismMonitor.Core.Models;
@@ -90,7 +91,17 @@ public partial class DashboardFlyoutWindow : Window
             Hide();
         };
 
-        IsVisibleChanged += (_, _) => _onVisibilityChanged(IsVisible);
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible)
+            {
+                NetProcessGrid.ItemsSource = null;
+                ProxyConnGrid.ItemsSource = null;
+                ComputeProcessGrid.ItemsSource = null;
+                ProcessIconCache.TrimIfLarge(48);
+            }
+            _onVisibilityChanged(IsVisible);
+        };
     }
 
     public void SyncSettingsUi()

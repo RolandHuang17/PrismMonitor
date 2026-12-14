@@ -86,12 +86,20 @@ public sealed class TelemetryHub : IDisposable
     {
         if (_loopTask != null) return;
 
-        // Prime initial deltas
+        // Prime initial lightweight system deltas only (avoid eager full 300-proc + PDH warmup in idle tray mode)
         _nicCollector.SampleDelta();
         _processCollector.SampleSystemCpuPercent();
-        _perCoreCpuCollector.SamplePerCoreCpuPercent();
-        var (initProcs, _) = _processCollector.SampleAll();
-        _cachedProcSamples = initProcs;
+        if (HighFrequencyDetailMode)
+        {
+            _perCoreCpuCollector.SamplePerCoreCpuPercent();
+            var (initProcs, _) = _processCollector.SampleAll();
+            _cachedProcSamples = initProcs;
+        }
+        else if (_gpuCollector.IsNvmlAvailable)
+        {
+            var nvml = _gpuCollector.CollectNvmlOnly();
+            if (nvml != null) _cachedGpuSummaries = new List<GpuSummary> { nvml };
+        }
 
         _etwNet.Start();
         _fpsCollector.Start();
@@ -106,17 +114,18 @@ public sealed class TelemetryHub : IDisposable
         double dt = Math.Max(0.25, _tickWatch.Elapsed.TotalSeconds);
         _tickWatch.Restart();
 
-        // 1. Fast 1Hz system CPU% (GetSystemTimes) & RAM & Per-Core CPU (0.02ms NtQuerySystemInformation)
+        // 1. Fast 1Hz system CPU% (GetSystemTimes) & RAM; per-core CPU arrays only needed when Dashboard is visible
         double totalCpu = _processCollector.SampleSystemCpuPercent();
-        var perCoreCpu = _perCoreCpuCollector.SamplePerCoreCpuPercent();
+        IReadOnlyList<double> perCoreCpu = HighFrequencyDetailMode
+            ? _perCoreCpuCollector.SamplePerCoreCpuPercent()
+            : Array.Empty<double>();
         var (ramUsed, ramTotal) = _processCollector.GetSystemMemory();
 
-        // 2. Heavy per-process enumeration + PDH wildcard GPU: 1s when dashboard open, 4s when minimized/background
-        bool runHeavySample = HighFrequencyDetailMode ||
-                              _lastHeavyProcSampleUtc == DateTime.MinValue ||
-                              (DateTime.UtcNow - _lastHeavyProcSampleUtc) >= TimeSpan.FromSeconds(4.0);
-
-        if (runHeavySample)
+        // 2. Heavy per-process enumeration + PDH wildcard GPU:
+        //    - When Dashboard open (HighFrequencyDetailMode): 1Hz full sample
+        //    - When hidden & NVML available: 0.03ms NVML-only fast path (0 process snapshots, 0 PDH wildcard queries!)
+        //    - When hidden & no NVML (iGPU-only): 4s fallback so taskbar GPU% still updates
+        if (HighFrequencyDetailMode)
         {
             var (procSamples, _) = _processCollector.SampleAll();
             _cachedProcSamples = procSamples;
@@ -127,17 +136,30 @@ public sealed class TelemetryHub : IDisposable
         }
         else if (_gpuCollector.IsNvmlAvailable)
         {
-            // Keep top-level NVML GPU temp/load/VRAM fresh at 1Hz with ~0.03ms and zero PDH wildcard overhead
+            if (_cachedProcSamples.Count > 0) _cachedProcSamples = new();
+            if (_cachedGpuPerPid.Count > 0) _cachedGpuPerPid = new();
+
             var nvml = _gpuCollector.CollectNvmlOnly();
             if (nvml != null)
             {
-                var updated = new List<GpuSummary>(_cachedGpuSummaries.Count + 1) { nvml };
-                foreach (var g in _cachedGpuSummaries)
+                if (_cachedGpuSummaries.Count == 1 && _cachedGpuSummaries[0].IsDedicated)
                 {
-                    if (!g.IsDedicated) updated.Add(g);
+                    _cachedGpuSummaries[0] = nvml;
                 }
-                _cachedGpuSummaries = updated;
+                else
+                {
+                    _cachedGpuSummaries = new List<GpuSummary> { nvml };
+                }
             }
+        }
+        else if (_lastHeavyProcSampleUtc == DateTime.MinValue ||
+                 (DateTime.UtcNow - _lastHeavyProcSampleUtc) >= TimeSpan.FromSeconds(4.0))
+        {
+            var (_, gpuSummaries) = _gpuCollector.CollectFullWithPdh();
+            if (_cachedProcSamples.Count > 0) _cachedProcSamples = new();
+            if (_cachedGpuPerPid.Count > 0) _cachedGpuPerPid = new();
+            _cachedGpuSummaries = gpuSummaries;
+            _lastHeavyProcSampleUtc = DateTime.UtcNow;
         }
 
         // 3. Collect Mihomo + ETW Network + NIC ground truth

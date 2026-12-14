@@ -23,13 +23,9 @@
                 Margin="4"
                 CornerRadius="3"
                 Background="{DynamicResource DirectBrush}"
-                Opacity="0.88"
+                Opacity="0.92"
                 Cursor="Hand"
-                ToolTip="PrismMonitor · 悬停展开悬浮胶囊">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.45" Color="#38BDF8" />
-            </Border.Effect>
-        </Border>
+                ToolTip="PrismMonitor · 悬停展开悬浮胶囊" />
 
         <Border x:Name="PillBorder"
                 Margin="4"
@@ -38,9 +34,6 @@
                 Background="{DynamicResource PillBgBrush}"
                 BorderBrush="{DynamicResource CardBorderBrush}"
                 BorderThickness="1">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.42" Color="#000000" />
-            </Border.Effect>
 
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <!-- Vector Prism Mini Emblem -->

@@ -44,6 +44,16 @@ public static class ProcessIconCache
         return Cache.GetOrAdd(executablePath, LoadIcon);
     }
 
+    public static void TrimIfLarge(int maxEntries = 48)
+    {
+        if (Cache.Count <= maxEntries) return;
+        foreach (var key in Cache.Keys)
+        {
+            if (Cache.Count <= maxEntries) break;
+            Cache.TryRemove(key, out _);
+        }
+    }
+
     private static ImageSource? LoadIcon(string path)
     {
         try

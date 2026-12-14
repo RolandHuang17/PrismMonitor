@@ -202,6 +202,37 @@ public sealed class ProcessResourceCollector
         if (pid <= 0) return (string.Empty, string.Empty);
         if (_pathCache.TryGetValue(pid, out var cached)) return cached;
 
+        if (_pathCache.Count >= 512)
+        {
+            _pathCache.Clear();
+        }
+
+        IntPtr handle = OpenProcess(ProcessQueryLimitedInformation, false, pid);
+        if (handle != IntPtr.Zero)
+        {
+            try
+            {
+                var sb = new StringBuilder(512);
+                int len = sb.Capacity;
+                if (QueryFullProcessImageNameW(handle, 0, sb, ref len) && len > 0)
+                {
+                    string exePath = sb.ToString(0, len);
+                    string procName = Path.GetFileNameWithoutExtension(exePath);
+                    var entry = (string.IsNullOrEmpty(procName) ? $"PID {pid}" : procName, exePath);
+                    _pathCache[pid] = entry;
+                    return entry;
+                }
+            }
+            catch
+            {
+                // Fall through to managed lookup
+            }
+            finally
+            {
+                CloseHandle(handle);
+            }
+        }
+
         try
         {
             using var proc = Process.GetProcessById(pid);

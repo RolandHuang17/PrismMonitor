@@ -1,8 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using Microsoft.Diagnostics.Tracing;
-using Microsoft.Diagnostics.Tracing.Session;
 using PrismMonitor.Core.Models;
+using PrismMonitor.Telemetry.Native;
 
 namespace PrismMonitor.Telemetry.Graphics;
 
@@ -14,8 +13,7 @@ public sealed class EtwFpsCollector : IDisposable
 
     private readonly FpsWindowCalculator _calculator = new(2.0);
     private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private TraceEventSession? _session;
-    private Thread? _thread;
+    private NativeEtwSession? _session;
     private volatile bool _disposed;
 
     public EtwFpsCollector(string sessionNameSuffix = "")
@@ -33,54 +31,16 @@ public sealed class EtwFpsCollector : IDisposable
 
     public void Start()
     {
-        if (_thread != null) return;
+        if (_session != null) return;
 
         try
         {
-            try
-            {
-                using var existing = TraceEventSession.GetActiveSession(_sessionName);
-                existing?.Stop(true);
-            }
-            catch
-            {
-                // Ignore
-            }
-
-            _session = new TraceEventSession(_sessionName);
-            _session.EnableProvider(DxgiProviderGuid, TraceEventLevel.Informational);
-            _session.EnableProvider(D3d9ProviderGuid, TraceEventLevel.Informational);
-
-            _session.Source.Dynamic.All += data =>
-            {
-                // DXGI Present_Start = 42, D3D9 Present_Start = 1
-                if ((data.ProviderGuid == DxgiProviderGuid && (int)data.ID == 42) ||
-                    (data.ProviderGuid == D3d9ProviderGuid && (int)data.ID == 1))
-                {
-                    if (data.ProcessID > 0)
-                    {
-                        _calculator.RecordFrame(data.ProcessID, _clock.Elapsed.TotalSeconds);
-                    }
-                }
-            };
-
+            _session = NativeEtwSession.StartProviderSession(
+                _sessionName,
+                new[] { DxgiProviderGuid, D3d9ProviderGuid },
+                OnEtwEvent,
+                "PrismMonitor.EtwFps");
             IsAvailable = true;
-            _thread = new Thread(() =>
-            {
-                try
-                {
-                    _session.Source.Process();
-                }
-                catch
-                {
-                    if (!_disposed) IsAvailable = false;
-                }
-            })
-            {
-                IsBackground = true,
-                Name = "PrismMonitor.EtwFps"
-            };
-            _thread.Start();
         }
         catch (UnauthorizedAccessException)
         {
@@ -91,6 +51,20 @@ public sealed class EtwFpsCollector : IDisposable
         {
             IsAvailable = false;
             CleanupSession();
+        }
+    }
+
+    private void OnEtwEvent(in NativeEtwEvent ev)
+    {
+        if (_disposed) return;
+        // DXGI Present_Start = 42, D3D9 Present_Start = 1
+        if ((ev.ProviderId == DxgiProviderGuid && ev.EventId == 42) ||
+            (ev.ProviderId == D3d9ProviderGuid && ev.EventId == 1))
+        {
+            if (ev.ProcessId > 0)
+            {
+                _calculator.RecordFrame(ev.ProcessId, _clock.Elapsed.TotalSeconds);
+            }
         }
     }
 
@@ -138,7 +112,6 @@ public sealed class EtwFpsCollector : IDisposable
 
     private void CleanupSession()
     {
-        try { _session?.Stop(true); } catch { }
         try { _session?.Dispose(); } catch { }
         _session = null;
     }

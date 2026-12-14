@@ -27,6 +27,7 @@ public sealed class GpuProcessCollector : IDisposable
     private IntPtr _gpuSharedCounter = IntPtr.Zero;
     private bool _pdhInitialized;
 
+    private bool _pdhInitAttempted;
     private bool _nvmlAvailable;
     private IntPtr _nvmlDevice = IntPtr.Zero;
     private string _nvmlName = string.Empty;
@@ -36,6 +37,12 @@ public sealed class GpuProcessCollector : IDisposable
     public GpuProcessCollector()
     {
         TryInitNvml();
+    }
+
+    private void EnsurePdhInitialized()
+    {
+        if (_pdhInitAttempted) return;
+        _pdhInitAttempted = true;
         TryInitPdh();
     }
 
@@ -114,6 +121,7 @@ public sealed class GpuProcessCollector : IDisposable
 
     public (Dictionary<int, ProcessGpuSample> PerProcess, List<GpuSummary> GpuSummaries) CollectFullWithPdh()
     {
+        EnsurePdhInitialized();
         var perPidEngine = new Dictionary<int, Dictionary<string, double>>();
         var perPidDedicated = new Dictionary<int, long>();
         var perPidShared = new Dictionary<int, long>();
